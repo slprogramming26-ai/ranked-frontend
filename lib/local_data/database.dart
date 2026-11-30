@@ -5,7 +5,14 @@ import 'tables.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [UserSearchHistory, DmChatHistory, GroupChatHistory, OpenChats, SyncMarkers, PostDrafts],
+  tables: [
+    UserSearchHistory,
+    DmChatHistory,
+    GroupChatHistory,
+    OpenChats,
+    SyncMarkers,
+    PostDrafts,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'ranked'));
@@ -143,6 +150,7 @@ class AppDatabase extends _$AppDatabase {
     required String message,
     required DateTime createdAt,
     String? clientMsgId,
+    MessageStatus? status,
   }) async {
     // insertOrIgnore: kollidiert clientMsgId mit einer schon vorhandenen Zeile
     // (Echo <-> spaeter gesyncte Server-Zeile), wird der zweite Insert verworfen
@@ -155,6 +163,7 @@ class AppDatabase extends _$AppDatabase {
         message: Value(message),
         createdAt: Value(createdAt),
         clientMsgId: Value(clientMsgId),
+        status: Value.absentIfNull(status),
       ),
       mode: InsertMode.insertOrIgnore,
     );
@@ -166,6 +175,7 @@ class AppDatabase extends _$AppDatabase {
     required String message,
     required DateTime createdAt,
     String? clientMsgId,
+    MessageStatus? status,
   }) async {
     await into(groupChatHistory).insert(
       GroupChatHistoryCompanion(
@@ -174,9 +184,53 @@ class AppDatabase extends _$AppDatabase {
         message: Value(message),
         createdAt: Value(createdAt),
         clientMsgId: Value(clientMsgId),
+        status: Value.absentIfNull(status),
       ),
       mode: InsertMode.insertOrIgnore,
     );
+  }
+
+  Future<void> markMessageStatus({
+    required bool isGroup,
+    required String clientMsgId,
+    required MessageStatus status,
+  }) async {
+    if (isGroup) {
+      await (update(groupChatHistory)
+            ..where((t) => t.clientMsgId.equals(clientMsgId)))
+          .write(GroupChatHistoryCompanion(status: Value(status)));
+    } else {
+      await (update(dmChatHistory)
+            ..where((t) => t.clientMsgId.equals(clientMsgId)))
+          .write(DmChatHistoryCompanion(status: Value(status)));
+    }
+  }
+
+  // Outbox: eigene, noch unbestaetigte Nachrichten — aelteste zuerst, damit
+  // der Retry die Reihenfolge im Chat einhaelt. Ohne clientMsgId kein Retry
+  // (der Server koennte das Duplikat nicht erkennen).
+  Future<List<DmChatHistoryData>> getPendingDms(int myUserId) {
+    return (select(dmChatHistory)
+          ..where(
+            (t) =>
+                t.senderId.equals(myUserId) &
+                t.status.equalsValue(MessageStatus.pending) &
+                t.clientMsgId.isNotNull(),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
+  }
+
+  Future<List<GroupChatHistoryData>> getPendingGroupMessages(int myUserId) {
+    return (select(groupChatHistory)
+          ..where(
+            (t) =>
+                t.senderId.equals(myUserId) &
+                t.status.equalsValue(MessageStatus.pending) &
+                t.clientMsgId.isNotNull(),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+        .get();
   }
 
   // Chat-Fenster: Wir laden nie den kompletten Verlauf in den Speicher,
@@ -215,10 +269,13 @@ class AppDatabase extends _$AppDatabase {
     return select(openChats).watch();
   }
 
-  Stream<OpenChat?> watchOpenChat({required int id, required bool isGroupChat}) {
+  Stream<OpenChat?> watchOpenChat({
+    required int id,
+    required bool isGroupChat,
+  }) {
     return (select(openChats)
-      ..where((t) => t.id.equals(id) & t.isGroupChat.equals(isGroupChat))
-      ..limit(1))
+          ..where((t) => t.id.equals(id) & t.isGroupChat.equals(isGroupChat))
+          ..limit(1))
         .watch()
         .map((rows) => rows.isEmpty ? null : rows.first);
   }
@@ -226,8 +283,9 @@ class AppDatabase extends _$AppDatabase {
   // Liest den Marker fuer einen Scope ("dm" / "group:<id>").
   // null = noch nie gesynct -> Aufrufer holt kompletten Verlauf.
   Future<DateTime?> getSyncMarker(String key) async {
-    final row = await (select(syncMarkers)..where((t) => t.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      syncMarkers,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
     return row?.lastSyncedAt;
   }
 
@@ -252,12 +310,12 @@ class AppDatabase extends _$AppDatabase {
             (t) => t.id.equals(groupChatId) & t.isGroupChat.equals(true),
           ))
           .go();
-      await (delete(groupChatHistory)
-            ..where((t) => t.groupChatId.equals(groupChatId)))
-          .go();
-      await (delete(syncMarkers)
-            ..where((t) => t.key.equals('group:$groupChatId')))
-          .go();
+      await (delete(
+        groupChatHistory,
+      )..where((t) => t.groupChatId.equals(groupChatId))).go();
+      await (delete(
+        syncMarkers,
+      )..where((t) => t.key.equals('group:$groupChatId'))).go();
     });
   }
 
@@ -300,11 +358,7 @@ class AppDatabase extends _$AppDatabase {
           ),
         );
     if (updated == 0) {
-      await savePostDraft(
-        title: '',
-        content: '',
-        imagePath: imagePath,
-      );
+      await savePostDraft(title: '', content: '', imagePath: imagePath);
     }
   }
 
@@ -322,6 +376,5 @@ class AppDatabase extends _$AppDatabase {
         await delete(table).go();
       }
     });
-
   }
 }

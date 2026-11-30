@@ -48,14 +48,36 @@ extension MessengerSync on MessengerApiService {
         );
         // Wie bei DMs: nur Marker fortschreiben statt HTTP-GET pro Nachricht.
         await _db.updateSyncMarker('group:${g.groupChatId}', g.createdAt.toUtc());
+      case MessageAck(:final clientMsgId?):          // ? = nur wenn nicht null
+        await _markOwn(clientMsgId, MessageStatus.sent);
+      case ChatErrorEvent(:final clientMsgId?, retryable: false):
+        await _markOwn(clientMsgId, MessageStatus.failed);
+      // Auffang fuer den Rest (sonst meckert Dart: sealed -> alle Faelle
+      // abdecken): Ack/Error OHNE ID (nicht zuordenbar), Error mit
+      // retryable: true (bleibt pending), Rekey/Outdated (steuert
+      // _transmitGroup) -> nichts tun.
       case MessageAck _:
+      case ChatErrorEvent _:
       case GroupRekeyRequired _:
       case GroupKeyOutdated _:
-      case ChatErrorEvent _:
-        // Acks, Rekey-/Outdated-Aufträge und Errors gehen nicht in die DB —
-        // die sind nur Feedback für den Sender / die UI im Moment.
         break;
     }
+  }
+
+  // Ack/Error sagen nicht, ob DM oder Gruppe (`to` kann beides sein) ->
+  // in beiden Tabellen per client_msg_id setzen. Die UUID stammt von uns,
+  // es passt hoechstens eine Zeile.
+  Future<void> _markOwn(String clientMsgId, MessageStatus status) async {
+    await _db.markMessageStatus(
+      isGroup: false,
+      clientMsgId: clientMsgId,
+      status: status,
+    );
+    await _db.markMessageStatus(
+      isGroup: true,
+      clientMsgId: clientMsgId,
+      status: status,
+    );
   }
 
   // Legt einen OpenChat-Eintrag für einen DM-Partner an, falls noch keiner existiert.
@@ -245,6 +267,18 @@ extension MessengerSync on MessengerApiService {
         clientMsgId: m['client_msg_id'] as String?,
       );
 
+      // Sync-Echo: Server hat unsere Nachricht -> sent, auch wenn das Ack
+      // verloren ging (insertOrIgnore hat die Zeile oben dann ignoriert).
+      // Gilt auch fuer failed: was beim Server liegt, ist angekommen.
+      final clientMsgId = m['client_msg_id'] as String?;
+      if (senderId == _myUserId && clientMsgId != null) {
+        await _db.markMessageStatus(
+          isGroup: false,
+          clientMsgId: clientMsgId,
+          status: MessageStatus.sent,
+        );
+      }
+
       // Partner = die Seite, die nicht ich bin
       final partnerId = senderId == _myUserId ? recipientId : senderId;
       partners.add(partnerId);
@@ -292,6 +326,16 @@ extension MessengerSync on MessengerApiService {
         createdAt: createdAt,
         clientMsgId: m['client_msg_id'] as String?,
       );
+
+      // Sync-Echo wie bei DMs: eigene Nachricht vom Server -> sent.
+      final clientMsgId = m['client_msg_id'] as String?;
+      if (senderId == _myUserId && clientMsgId != null) {
+        await _db.markMessageStatus(
+          isGroup: true,
+          clientMsgId: clientMsgId,
+          status: MessageStatus.sent,
+        );
+      }
 
       if (newestMessageTime == null || createdAt.isAfter(newestMessageTime)) {
         newestMessageTime = createdAt;

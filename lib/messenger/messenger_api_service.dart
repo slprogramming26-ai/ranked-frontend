@@ -29,6 +29,7 @@ import '../core/token_storage.dart';
 import '../core/api_client.dart';
 import '../core/api_config.dart';
 import '../local_data/database.dart';
+import '../local_data/tables.dart' show MessageStatus;
 import '../core/user_api_service.dart';
 
 // ChatEvent & Co. wieder mit exportieren, damit Importer dieser Datei (UI,

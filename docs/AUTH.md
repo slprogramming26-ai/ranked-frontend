@@ -1,6 +1,6 @@
 # Auth: Login, Session, Logout — Übersicht
 
-Stand: 14.11.2026. Nachschlagewerk: Wie kommt man rein, wie bleibt man drin, wie fliegt man raus, und was passiert dabei mit den Daten.
+Stand: 30.11.2026 (Refresh dreiwertig + Retry-Screen beim Offline-Start). Nachschlagewerk: Wie kommt man rein, wie bleibt man drin, wie fliegt man raus, und was passiert dabei mit den Daten.
 Was beim Login mit den Chat-Schlüsseln passiert, steht in `docs/E2EE.md` (Abschnitt 3 + 4). Die Messenger-Verbindung steht in `docs/MESSENGER.md`.
 
 ## Das Grundprinzip in einem Bild
@@ -18,10 +18,12 @@ Zwei Tokens, ein Wächter, ein Notausgang.
   Refresh-Token                                                  Messenger stoppen
   → /refresh                                                     DB leeren
     (Session-Restore)                                            Session neu bauen
-                                                                 → LoginScreen
+    kein Netz → Retry-Screen                                     → LoginScreen
 ```
 
 **Merksatz:** Egal **warum** jemand ausgeloggt wird (Button, Token tot, gesperrt, Konto gelöscht, Chat-Key veraltet), es endet immer im **selben** Stream und damit im **selben** Aufräumcode in `main.dart`. Es gibt keinen zweiten Logout-Weg.
+
+**Zweiter Merksatz:** **Kein Netz ist kein Logout.** Ausgeloggt wird nur, wenn der Server das Token angeschaut und abgelehnt hat. Ein Funkloch darf nie zum DB-Wipe führen, denn darin liegen auch ungesendete Nachrichten (Outbox, siehe `docs/MESSENGER.md`).
 
 ---
 
@@ -48,12 +50,28 @@ Alle authentifizierten Requests (`ApiClient.get/post/put/patch/delete/uploadFile
 Token lesen → Request senden
  │
  ├─ 401?  → _refreshOnce()  (Single-Flight: parallele 401s warten auf DENSELBEN Refresh)
- │           ├─ ok    → neuen Token lesen, Request GENAU EINMAL wiederholen
- │           └─ nicht → _forceLogout(), das 401 an den Aufrufer zurückgeben
+ │           ├─ ok          → neuen Token lesen, Request GENAU EINMAL wiederholen
+ │           ├─ rejected    → _forceLogout(), das 401 an den Aufrufer zurückgeben
+ │           └─ unreachable → KEIN Logout, das 401 an den Aufrufer zurückgeben
  │
  └─ danach: Antwort ist 403 mit Sperre?  (Suspension.fromResponse)
              → _forceLogout(suspension: …)
 ```
+
+### Das Refresh-Ergebnis: `RefreshResult` (`lib/core/api_client.dart`)
+
+`_refresh` liefert kein `bool`, sondern drei Werte. Früher hieß jeder Fehler „ausloggen“, auch kein Netz. Ein Offline-Start oder ein 401 im Funkloch hat dadurch die DB samt Outbox gelöscht.
+
+| Ergebnis | Wann | Folge |
+|---|---|---|
+| `ok` | 200, neues Token-Paar gespeichert | weiter |
+| `rejected` | kein Refresh-Token gespeichert, oder `4xx` **außer** 408/429 (der Server hat das Token gesehen und Nein gesagt) | Logout |
+| `unreachable` | `5xx`, 408, 429, keine Verbindung (`SocketException`), Timeout nach 10 s, kaputte Antwort, Fehler beim Speichern | kein Logout, Tokens + DB bleiben |
+
+- **Der catch-all ergibt `unreachable`.** Im Zweifel bleibt die Session. Lieber einmal zu oft der Retry-Screen als einmal zu oft die Outbox gelöscht.
+- **408 und 429** sind 4xx, sagen aber nichts über das Token (Timeout, Rate-Limit). Deshalb sind sie ausgenommen.
+- **Annahme ans Backend:** `/refresh` antwortet auf ein ungültiges Token mit `4xx`, nie mit `5xx`. Sonst hinge man mit einem toten Token im Retry-Screen fest.
+- **`.timeout(10 s)` bricht den Request nicht ab**, wir hören nur auf zu warten. Hat der Server danach noch rotiert, ist der alte Refresh-Token tot, und der nächste Versuch endet als `rejected` → Login. Selten, aber korrekt.
 
 - Die Sperr-Prüfung kommt **nach** dem 401-Block. Bei abgelaufenem Token kommt das 403 erst beim Retry mit dem frischen Token.
 - `_refreshOnce` hält das laufende Refresh-Future in `_refreshing`. Ohne den Lock würden fünf parallele 401s fünf Refreshes starten, und wegen der Rotation wären vier davon mit einem schon verbrauchten Token unterwegs → Logout.
@@ -84,10 +102,21 @@ Alle rohen Calls fangen Netzwerkfehler ab und geben einen `…Offline`-Fall zur�
 Splash an (mindestens 1,1 s, läuft parallel)
 Refresh-Token vorhanden?
  ├─ nein → LoginScreen
- └─ ja   → ApiClient.tryRefreshOnStart() (= POST /refresh)
-            ├─ ok    → Home + _startMessenger() + Entwurf retten
-            └─ nicht → LoginScreen
+ └─ ja   → ApiClient.tryRefreshOnStart() (= POST /refresh)  → _applySession(result)
+            ├─ ok          → Home + _startMessenger() + Entwurf retten
+            ├─ rejected    → LoginScreen
+            └─ unreachable → NoConnectionScreen ("Keine Verbindung")
+                              └─ "Erneut versuchen" → _retrySession()
+                                  → tryRefreshOnStart() → _applySession(result)  (gleiche Weiche)
 ```
+
+### Der Retry-Screen (`lib/no_connection_screen.dart`)
+
+- Zustand in `main.dart`: das Flag `_offline`. Es hat Vorrang vor `loggedIn`, das solange `null` bleibt. `_applySession` setzt `loggedIn` nur, wenn das Ergebnis **nicht** `unreachable` ist.
+- `_applySession` ist der **einzige** Ausgang von Start-Check und Retry. Ein erfolgreicher Retry läuft also genau wie ein normaler Start: `_startMessenger` → Connect → Sync → Outbox-Flush. Ungesendete Nachrichten gehen dadurch automatisch raus.
+- Der Retry läuft **ohne** Splash-Minimum. Der Button zeigt selbst einen Spinner, mindestens 700 ms, weil der Request offline sofort scheitert und der Tap sonst wirkungslos aussähe.
+- **Bewusst kein „Zum Login“-Button.** Ein Re-Login leert die DB (`_onLoginSuccess` → `clearDatabase`). Die Session ist ja gültig, nur das Netz fehlt.
+- Das ist bewusst **kein** Offline-Modus. Alte Chats offline lesen kommt mit „App-Start Polish“ Phase 3b (cache-first). Der Retry-Screen verhindert nur den Datenverlust.
 
 - Beim Session-Restore läuft **kein** `KeySetup`, denn es gibt kein Passwort. Der Messenger lädt nur den lokalen Key und gleicht den Pubkey mit dem Server ab (`MessengerController._checkOwnPublicKey`). Ist er veraltet → Logout mit Hinweis (siehe 5.).
 - Daraus folgt eine wichtige Regel: **Tokens dürfen nur gespeichert bleiben, wenn das KeySetup durch ist.** Sonst würde der nächste App-Start ohne Keys einloggen. Deshalb löschen Login und Onboarding die Tokens in jedem Fehlerpfad wieder (siehe 3. und 4.).
@@ -160,7 +189,7 @@ Ab dem erfolgreichen Login ist alles best-effort: Das Konto existiert schon, der
 |---|---|---|---|
 | Logout-Button | `settings_screen.dart` → `_handleLogout` | `ApiClient.logout()` | nur lokal, es gibt noch keinen `/logout`-Endpoint |
 | Konto löschen | `settings_screen.dart` → `_handleDelete` | DELETE `/users/` → Keypair löschen → `ApiClient.logout()` | einziger Weg (neben gesperrt löschen), der das E2EE-Keypair löscht |
-| Refresh scheitert | `ApiClient._send` | `_forceLogout()` | Refresh-Token abgelaufen, rotiert, oder vom Server gelöscht (Reset/Bann) |
+| Refresh abgelehnt (`rejected`) | `ApiClient._send` | `_forceLogout()` | Refresh-Token abgelaufen, rotiert, oder vom Server gelöscht (Reset/Bann). `unreachable` loggt **nicht** aus. |
 | Account gesperrt (REST) | `ApiClient._send` | `_forceLogout(suspension: …)` | jedes 403 mit Sperr-Body |
 | Account gesperrt (WS) | `_handleDrop` bei Close-Code 4003 | `ApiClient.checkSuspension()` → GET `/users/` → 403 → wie oben | kein Reconnect |
 | Chat-Key veraltet | `MessengerController._checkOwnPublicKey` | Keypair löschen → `KeySetup.setLogoutNotice(…)` → `ApiClient.logout()` | „Chats zurücksetzen“ auf einem anderen Gerät |
@@ -236,6 +265,7 @@ Beide Löschwege entfernen **nur das Keypair dieser userId**. Andere Konten auf 
 3. **Erst Messenger stoppen, dann DB leeren.**
 4. **Session-Neustart statt Einzel-Reset.** Kein Provider muss selbst wissen, was er beim Logout zurücksetzt, der Key-Wechsel in `SessionScope` erzeugt alle neu.
 5. **Refresh nur Single-Flight.** Wegen der Rotation darf nie mehr als ein `/refresh` gleichzeitig laufen.
+6. **Kein Netz ist kein Logout.** Nur `RefreshResult.rejected` führt zum Logout. Wer neue Logout-Auslöser baut, muss Netzfehler genauso von einem echten Nein trennen.
 
 ---
 
@@ -244,9 +274,10 @@ Beide Löschwege entfernen **nur das Keypair dieser userId**. Andere Konten auf 
 | # | Punkt | Schwere | Plan |
 |---|---|---|---|
 | 1 | Logout ist nur lokal. Der Refresh-Token bleibt auf dem Server gültig, bis er abläuft. Wer ihn vorher kopiert hat, bleibt drin. | mittel | `/logout`-Endpoint im Backend, dann in `_handleLogout` vor `ApiClient.logout()` aufrufen (TODO steht im Code). |
-| 2 | **Offline-Start landet im LoginScreen**, obwohl die Session gültig ist: `tryRefreshOnStart` scheitert ohne Netz → `loggedIn = false`. Die Tokens bleiben aber liegen, mit Netz klappt der nächste Start. | mittel | Hängt an „App-Start Polish“ Phase 3b (cache-first). Netzfehler ≠ abgelehnter Token unterscheiden. |
+| 2 | ~~Offline-Start landet im LoginScreen, Re-Login löscht die DB samt Outbox.~~ **Erledigt 30.11.2026:** `RefreshResult` + Retry-Screen (siehe 1. und 2.). Offen bleibt: offline ist die App nicht benutzbar (nur Retry-Screen). | niedrig | Echter Offline-Modus mit „App-Start Polish“ Phase 3b (cache-first). |
+| 2b | Ist das Token wirklich tot (`rejected`), führt der Re-Login zu `clearDatabase()`, auch beim **selben** User. Ungesendete Nachrichten sind dann weg. | niedrig | `clearDatabase` nur, wenn sich ein **anderer** User anmeldet (letzte userId merken). |
 | 3 | Das Onboarding endet mit `pushReplacement(MyHomePage(...))`. Damit liegen **zwei** `MyHomePage` im Navigator (die alte zeigt darunter den LoginScreen). `initialLoggedIn` wird nirgends gelesen, die neue zeigt deshalb nochmal den Splash und macht einen Session-Restore. Beim nächsten Logout laufen **beide** `forceLogoutStream`-Listener (doppeltes shutdown/clearDatabase/startNewSession). Funktioniert, weil alles idempotent ist und `startNewSession` den Navigator ohnehin neu baut. | niedrig | Onboarding wie den Login über einen `onLoginSuccess`-Callback zurückgeben statt eine zweite Home-Seite zu pushen. `initialLoggedIn` dann entfernen. |
-| 4 | `ApiClient` hat kein Timeout. Ein hängender Server lässt Spinner beliebig lang drehen. | niedrig | Später `.timeout(...)` in `_send` und den rohen Calls. |
+| 4 | `ApiClient` hat kein Timeout (Ausnahme: `/refresh` mit 10 s). Ein hängender Server lässt Spinner beliebig lang drehen. | niedrig | Später `.timeout(...)` in `_send` und den rohen Calls. |
 | 5 | Der Access-Token liegt unverschlüsselt in SharedPreferences. | bekannt | Bewusst. Er ist kurzlebig, der langlebige Refresh-Token liegt im Secure Storage. |
 | 6 | Kein „Passwort ändern“ in den Settings. | — | Kommt mit Backup-Rewrap (`passwordChanged: true`, siehe `E2EE.md` #8). |
 | 7 | Widerspruch gegen eine Sperre ist nicht möglich. | — | Später. |
@@ -258,6 +289,7 @@ Beide Löschwege entfernen **nur das Keypair dieser userId**. Andere Konten auf 
 - **Rotation:** Jeder Refresh-Token ist nur einmal benutzbar. Ein gestohlener und schon benutzter Token ist damit wertlos.
 - **Session-Restore:** beim App-Start ohne Passwort einloggen, nur mit dem gespeicherten Refresh-Token.
 - **Zwangs-Logout:** Logout, den nicht der User auslöst (Token tot, Sperre, Key veraltet).
+- **RefreshResult (ok / rejected / unreachable):** Ergebnis eines Refresh-Versuchs. Nur `rejected` heißt „Token ungültig“, `unreachable` heißt „wir wissen es nicht“ (kein Netz, Server-Fehler).
 - **Single-Flight:** Läuft ein Refresh schon, warten alle weiteren auf genau diesen statt einen eigenen zu starten.
 - **Briefkasten (take…):** statisches Feld, das genau einmal gelesen und dabei geleert wird, um eine Nachricht über einen Neuaufbau des Screens hinweg zu transportieren.
 - **SessionScope / startNewSession:** Key-Wechsel am obersten Session-Widget. Alles darunter wird weggeworfen und frisch erzeugt.

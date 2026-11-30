@@ -2129,4 +2129,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String editProfileVibesHint(int max) {
     return 'Wähle bis zu $max';
   }
+
+  @override
+  String get offlineStartTitle => 'Keine Verbindung';
+
+  @override
+  String get offlineStartMessage =>
+      'Wir erreichen den Server gerade nicht. Deine Chats und ungesendeten Nachrichten bleiben auf deinem Gerät.';
+
+  @override
+  String get offlineStartRetryButton => 'ERNEUT VERSUCHEN';
 }

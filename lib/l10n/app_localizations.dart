@@ -3709,6 +3709,24 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'Wähle bis zu {max}'**
   String editProfileVibesHint(int max);
+
+  /// App-Start ohne Server-Verbindung: Überschrift
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Verbindung'**
+  String get offlineStartTitle;
+
+  /// App-Start ohne Server-Verbindung: Erklärung, dass nichts verloren geht
+  ///
+  /// In de, this message translates to:
+  /// **'Wir erreichen den Server gerade nicht. Deine Chats und ungesendeten Nachrichten bleiben auf deinem Gerät.'**
+  String get offlineStartMessage;
+
+  /// App-Start ohne Server-Verbindung: Button für neuen Versuch
+  ///
+  /// In de, this message translates to:
+  /// **'ERNEUT VERSUCHEN'**
+  String get offlineStartRetryButton;
 }
 
 class _AppLocalizationsDelegate

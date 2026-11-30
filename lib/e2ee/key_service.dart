@@ -159,13 +159,17 @@ class KeyService {
 
   // Holt den Public Key eines anderen Nutzers vom Server.
   // Gibt null zurück wenn kein Key vorhanden (404 → noch kein E2EE-Gerät).
+  // Jeder andere Status (5xx, 429, ...) WIRFT: das ist ein voruebergehender
+  // Fehler, kein "Partner hat keinen Key" -> die Outbox laesst die Nachricht
+  // pending statt failed.
   static Future<String?> fetchPartnerPublicKey(int userId) async {
     final response = await ApiClient.get(Uri.parse('$_baseUrl/keys/$userId'));
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       return data['public_key'] as String?;
     }
-    return null;
+    if (response.statusCode == 404) return null;
+    throw Exception('Key-Abruf fuer $userId fehlgeschlagen: ${response.statusCode}');
   }
 
 

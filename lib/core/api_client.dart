@@ -7,6 +7,12 @@ import 'api_config.dart';
 import '../moderation/suspension.dart';
 import 'token_storage.dart';
 
+/// Ergebnis eines Refresh-Versuchs. Nur [rejected] heisst "Token ungueltig"
+/// -> Logout. [unreachable] = Server nicht erreichbar / ueberlastet: wir
+/// wissen nichts ueber das Token -> NICHT ausloggen, sonst wischt ein
+/// Funkloch die lokale DB (inkl. Outbox).
+enum RefreshResult { ok, rejected, unreachable }
+
 class ApiClient {
   static const String baseUrl = ApiConfig.baseUrl;
 
@@ -19,16 +25,16 @@ class ApiClient {
   // Refresh mit Single-Flight-Lock
 
 
-  static Future<bool>? _refreshing;
+  static Future<RefreshResult>? _refreshing;
 
-  static Future<bool> _refreshOnce() {
+  static Future<RefreshResult> _refreshOnce() {
     // ??= startet _runRefresh nur, wenn gerade keins läuft. Alle parallelen
     // 401-Handler bekommen dadurch DASSELBE Future und warten gemeinsam darauf.
     _refreshing ??= _runRefresh();
     return _refreshing!;
   }
 
-  static Future<bool> _runRefresh() async {
+  static Future<RefreshResult> _runRefresh() async {
     try {
       return await _refresh();
     } finally {
@@ -36,30 +42,39 @@ class ApiClient {
     }
   }
 
-  static Future<bool> _refresh() async {
+  static Future<RefreshResult> _refresh() async {
     final refreshToken = await TokenStorage.getRefreshToken();
-    if (refreshToken == null) return false; // gar kein Token -> direkt raus
+    if (refreshToken == null) return RefreshResult.rejected; // gar kein Token -> direkt raus
 
     try {
-      final response = await _client.post(
-        Uri.parse('$baseUrl/refresh'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'refresh_token': refreshToken}),
-      );
-      if (response.statusCode == 200) {
+      final response = await _client
+          .post(
+            Uri.parse('$baseUrl/refresh'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refresh_token': refreshToken}),
+          )
+          // Ohne Limit haengt der Splash bei Schneckennetz beliebig lange.
+          .timeout(const Duration(seconds: 10));
+      final status = response.statusCode;
+      if (status == 200) {
         final data = jsonDecode(response.body);
         // Rotation: neues Paar speichern (alter refresh_token ist serverseitig weg)
         await TokenStorage.saveRefreshToken(data['refresh_token']);
         await TokenStorage.saveToken(data['access_token']);
-        return true;
+        return RefreshResult.ok;
       }
-      return false;
+      // 4xx = der Server hat das Token angeschaut und Nein gesagt.
+      // Ausnahmen 408 (Timeout) + 429 (Rate-Limit): voruebergehend, kein
+      // Urteil ueber das Token.
+      if (status >= 400 && status < 500 && status != 408 && status != 429) {
+        return RefreshResult.rejected;
+      }
+      return RefreshResult.unreachable; // 5xx & Co.
+    } catch (e) {
+      // Kein Netz (SocketException), Timeout, kaputte Antwort: kein Urteil
+      // ueber das Token -> nicht ausloggen.
+      return RefreshResult.unreachable;
     }
-    catch (e) {
-      return false;
-    }
-
-
   }
 
   // ---------------------------------------------------------------------------
@@ -75,9 +90,11 @@ class ApiClient {
     var response = await sender(token);
 
     if (response.statusCode == 401) {
-      final ok = await _refreshOnce();
-      if (!ok) {
-        await _forceLogout();
+      final result = await _refreshOnce();
+      if (result != RefreshResult.ok) {
+        // Nur ein echtes Nein loggt aus. Bei unreachable bleibt die Session
+        // (und die DB) erhalten; der Aufrufer sieht das 401 wie einen Fehler.
+        if (result == RefreshResult.rejected) await _forceLogout();
         return response; // unverändertes 401 zurück -> Aufrufer reagiert
       }
       final newToken = await TokenStorage.getToken() ?? '';
@@ -91,8 +108,8 @@ class ApiClient {
     return response;
   }
 
-  /// Beim App-Start aufrufen: Refresh-Token vorhanden → /refresh → true/false.
-  static Future<bool> tryRefreshOnStart() => _refreshOnce();
+  /// Beim App-Start aufrufen: Refresh-Token vorhanden → /refresh → Ergebnis.
+  static Future<RefreshResult> tryRefreshOnStart() => _refreshOnce();
 
   // Widget hört auf diesen Stream und reagiert mit DB-Wipe + Navigation.
   static final _forceLogoutController = StreamController<void>.broadcast();

@@ -73,6 +73,11 @@ extension MessengerConnection on MessengerApiService {
       onError: (_) => _handleDrop(), // Netzwerkfehler
       cancelOnError: true,
     );
+
+    // Outbox: alles, was noch pending ist, ueber diese Verbindung nachschicken.
+    // unawaited -> connect() ist fertig, sobald der WS steht, nicht erst wenn
+    // alle Gruppen-Acks da sind.
+    unawaited(_flushOutbox(_channel!));
   }
 
   /// Erzwingt sofort eine frische Verbindung (z.B. bei Rueckkehr aus dem

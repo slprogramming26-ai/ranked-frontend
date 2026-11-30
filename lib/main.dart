@@ -29,6 +29,7 @@ import 'package:image_picker/image_picker.dart';
 import 'auth/login_screen.dart';
 import 'ui/app_nav_bar.dart';
 import 'splash_screen.dart';
+import 'no_connection_screen.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:ranked/core/route_observer.dart';
 import 'package:ranked/l10n/app_localizations.dart';
@@ -212,6 +213,9 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   int _currentIndex = 0;
   bool? loggedIn; // null = loading, true = eingeloggt, false = Login-Screen
+  // true = Server beim Session-Check nicht erreichbar -> Retry-Screen.
+  // Hat Vorrang vor loggedIn (das bleibt solange null).
+  bool _offline = false;
   StreamSubscription<void>? _logoutSub;
   late final ThemeProvider _themeProvider;
   // Lazy IndexedStack: Jeder Tab wird erst beim ERSTEN Besuch gebaut
@@ -275,13 +279,31 @@ class _MyHomePageState extends State<MyHomePage> {
     final minSplash = Future<void>.delayed(const Duration(milliseconds: 1100));
 
     final refreshToken = await TokenStorage.getRefreshToken();
-    final ok = refreshToken == null
-        ? false
+    final result = refreshToken == null
+        ? RefreshResult.rejected
         : await ApiClient.tryRefreshOnStart();
 
     await minSplash;
     if (!mounted) return;
-    setState(() => loggedIn = ok);
+    _applySession(result);
+  }
+
+  // Retry-Button im NoConnectionScreen. Ohne Splash-Minimum: der Screen
+  // zeigt selbst einen Spinner.
+  Future<void> _retrySession() async {
+    final result = await ApiClient.tryRefreshOnStart();
+    if (!mounted) return;
+    _applySession(result);
+  }
+
+  // Gemeinsamer Ausgang von Start-Check und Retry: nur rejected fuehrt zum
+  // Login, unreachable zum Retry-Screen (Token + DB bleiben unangetastet).
+  void _applySession(RefreshResult result) {
+    final ok = result == RefreshResult.ok;
+    setState(() {
+      _offline = result == RefreshResult.unreachable;
+      if (!_offline) loggedIn = ok;
+    });
     if (ok) {
       _startMessenger();
       _recoverLostPostDraft();
@@ -444,6 +466,13 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   Widget _buildCurrentState() {
+    if (_offline) {
+      return NoConnectionScreen(
+        key: const ValueKey('offline'),
+        onRetry: _retrySession,
+      );
+    }
+
     if (loggedIn == null) {
       return const SplashScreen(key: ValueKey('splash'));
     }

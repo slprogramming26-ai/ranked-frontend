@@ -2715,5 +2715,17 @@
         "type": "int"
       }
     }
+  },
+  "offlineStartTitle": "Keine Verbindung",
+  "@offlineStartTitle": {
+    "description": "App-Start ohne Server-Verbindung: Überschrift"
+  },
+  "offlineStartMessage": "Wir erreichen den Server gerade nicht. Deine Chats und ungesendeten Nachrichten bleiben auf deinem Gerät.",
+  "@offlineStartMessage": {
+    "description": "App-Start ohne Server-Verbindung: Erklärung, dass nichts verloren geht"
+  },
+  "offlineStartRetryButton": "ERNEUT VERSUCHEN",
+  "@offlineStartRetryButton": {
+    "description": "App-Start ohne Server-Verbindung: Button für neuen Versuch"
   }
 }

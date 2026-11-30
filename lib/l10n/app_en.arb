@@ -601,5 +601,8 @@
   "editProfileDiscardTitle": "Discard changes?",
   "editProfileDiscardMessage": "Your profile changes won't be saved.",
   "editProfileDiscardConfirm": "Discard",
-  "editProfileVibesHint": "Pick up to {max}"
+  "editProfileVibesHint": "Pick up to {max}",
+  "offlineStartTitle": "No connection",
+  "offlineStartMessage": "We can't reach the server right now. Your chats and unsent messages stay on your device.",
+  "offlineStartRetryButton": "TRY AGAIN"
 }
