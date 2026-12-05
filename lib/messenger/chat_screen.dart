@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -7,6 +8,7 @@ import 'conversation.dart';
 import 'messenger_api_service.dart';
 import '../ui/app_colors.dart';
 import '../local_data/database.dart';
+import '../local_data/tables.dart' show MessageStatus;
 import '../ui/net_image.dart';
 import '../post/post_api_service.dart';
 import '../core/user_api_service.dart';
@@ -206,6 +208,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       time: chatTime(context.l10n, msg.createdAt),
                       isMe: isMe,
                       groupedWithPrevious: entry.groupedWithPrevious,
+                      status: msg.status,
+                      onFailedTap: () => _showFailedSheet(msg),
                     );
                   },
                 );
@@ -219,6 +223,30 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  //  Nicht gesendete Nachricht: Erneut senden / Loeschen
+  // ---------------------------------------------------------------------------
+
+  Future<void> _showFailedSheet(ChatMessage msg) async {
+    final action = await showModalBottomSheet<_FailedAction>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => const _FailedMessageSheet(),
+    );
+    if (action == null || !mounted) return;
+    // Nicht awaiten: das Ergebnis sieht man an der Bubble selbst (Uhr ->
+    // weg bzw. wieder "!"), der Drift-Stream zieht die UI nach.
+    switch (action) {
+      case _FailedAction.retry:
+        unawaited(widget.conversation.retry(msg));
+      case _FailedAction.delete:
+        unawaited(widget.conversation.deleteFailed(msg));
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -339,13 +367,52 @@ class _MessageBubble extends StatelessWidget {
   final String time;
   final bool isMe;
   final bool groupedWithPrevious;
+  final MessageStatus status;
+  final VoidCallback onFailedTap;
 
   const _MessageBubble({
     required this.text,
     required this.time,
     required this.isMe,
     required this.groupedWithPrevious,
+    required this.status,
+    required this.onFailedTap,
   });
+
+  // Eigene failed-Nachricht: Bubble abgeschwaecht + rotes "!" LINKS daneben
+  // (auf der roten eigenen Bubble waere ein rotes Icon unsichtbar). Tap auf
+  // beides oeffnet Erneut senden / Loeschen. Gilt fuer alle drei Varianten.
+  Widget _withFailedMarker(BuildContext context, Widget bubble) {
+    if (!isMe || status != MessageStatus.failed) return bubble;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onFailedTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            button: true,
+            label: context.l10n.chatMessageFailedTitle,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.priority_high_rounded,
+                size: 14,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(child: Opacity(opacity: 0.55, child: bubble)),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -359,9 +426,17 @@ class _MessageBubble extends StatelessWidget {
         padding: EdgeInsets.only(top: groupedWithPrevious ? 2 : 8),
         child: Align(
           alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: width * 0.76),
-            child: _PostPreviewCard(postId: postId, time: time, isMe: isMe),
+          child: _withFailedMarker(
+            context,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: width * 0.76),
+              child: _PostPreviewCard(
+                postId: postId,
+                time: time,
+                isMe: isMe,
+                status: status,
+              ),
+            ),
           ),
         ),
       );
@@ -374,9 +449,17 @@ class _MessageBubble extends StatelessWidget {
         padding: EdgeInsets.only(top: groupedWithPrevious ? 2 : 8),
         child: Align(
           alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: width * 0.76),
-            child: _GroupInviteCard(code: groupCode, time: time, isMe: isMe),
+          child: _withFailedMarker(
+            context,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: width * 0.76),
+              child: _GroupInviteCard(
+                code: groupCode,
+                time: time,
+                isMe: isMe,
+                status: status,
+              ),
+            ),
           ),
         ),
       );
@@ -386,48 +469,89 @@ class _MessageBubble extends StatelessWidget {
       padding: EdgeInsets.only(top: groupedWithPrevious ? 2 : 8),
       child: Align(
         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          constraints: BoxConstraints(maxWidth: width * 0.76),
-          padding: const EdgeInsets.fromLTRB(14, 9, 12, 8),
-          decoration: BoxDecoration(
-            color: isMe
-                ? AppColors.primary
-                : AppColors.surfaceContainerHigh.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(20),
-              topRight: const Radius.circular(20),
-              bottomLeft: Radius.circular(isMe ? 20 : 6),
-              bottomRight: Radius.circular(isMe ? 6 : 20),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                text,
-                style: GoogleFonts.inter(
-                  fontSize: 14.5,
-                  height: 1.3,
-                  fontWeight: FontWeight.w500,
-                  color: isMe ? Colors.white : AppColors.onSurface,
-                ),
+        child: _withFailedMarker(
+          context,
+          Container(
+            constraints: BoxConstraints(maxWidth: width * 0.76),
+            padding: const EdgeInsets.fromLTRB(14, 9, 12, 8),
+            decoration: BoxDecoration(
+              color: isMe
+                  ? AppColors.primary
+                  : AppColors.surfaceContainerHigh.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(20),
+                topRight: const Radius.circular(20),
+                bottomLeft: Radius.circular(isMe ? 20 : 6),
+                bottomRight: Radius.circular(isMe ? 6 : 20),
               ),
-              const SizedBox(height: 3),
-              Text(
-                time,
-                style: GoogleFonts.inter(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  text,
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    height: 1.3,
+                    fontWeight: FontWeight.w500,
+                    color: isMe ? Colors.white : AppColors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                _TimeLabel(
+                  time: time,
+                  showPending: isMe && status == MessageStatus.pending,
                   color: isMe
                       ? Colors.white.withValues(alpha: 0.75)
                       : AppColors.onSurfaceVariant.withValues(alpha: 0.8),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Uhrzeit unter einer Bubble. Bei eigenen pending-Nachrichten mit kleiner
+/// Uhr daneben ("wird gesendet"). sent bekommt bewusst KEIN Icon: ohne
+/// Lesebestaetigung wuerde ein Haken mehr versprechen, als wir wissen.
+class _TimeLabel extends StatelessWidget {
+  final String time;
+  final bool showPending;
+  final Color color;
+
+  const _TimeLabel({
+    required this.time,
+    required this.showPending,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      time,
+      style: GoogleFonts.inter(
+        fontSize: 10,
+        fontWeight: FontWeight.w500,
+        color: color,
+      ),
+    );
+    if (!showPending) return label;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        label,
+        const SizedBox(width: 3),
+        Icon(
+          Icons.schedule_rounded,
+          size: 11,
+          color: color,
+          semanticLabel: context.l10n.chatMessagePending,
+        ),
+      ],
     );
   }
 }
@@ -444,11 +568,13 @@ class _PostPreviewCard extends StatefulWidget {
   final int postId;
   final String time;
   final bool isMe;
+  final MessageStatus status;
 
   const _PostPreviewCard({
     required this.postId,
     required this.time,
     required this.isMe,
+    required this.status,
   });
 
   @override
@@ -528,15 +654,13 @@ class _PostPreviewCardState extends State<_PostPreviewCard> {
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.only(left: 4),
-            child: Text(
-              widget.time,
-              style: GoogleFonts.inter(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                color: widget.isMe
-                    ? Colors.white.withValues(alpha: 0.75)
-                    : AppColors.onSurfaceVariant.withValues(alpha: 0.8),
-              ),
+            child: _TimeLabel(
+              time: widget.time,
+              showPending:
+                  widget.isMe && widget.status == MessageStatus.pending,
+              color: widget.isMe
+                  ? Colors.white.withValues(alpha: 0.75)
+                  : AppColors.onSurfaceVariant.withValues(alpha: 0.8),
             ),
           ),
         ],
@@ -667,11 +791,13 @@ class _GroupInviteCard extends StatefulWidget {
   final int code;
   final String time;
   final bool isMe;
+  final MessageStatus status;
 
   const _GroupInviteCard({
     required this.code,
     required this.time,
     required this.isMe,
+    required this.status,
   });
 
   @override
@@ -850,13 +976,11 @@ class _GroupInviteCardState extends State<_GroupInviteCard> {
             const SizedBox(height: 4),
             Padding(
               padding: const EdgeInsets.only(left: 4),
-              child: Text(
-                widget.time,
-                style: GoogleFonts.inter(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  color: muted,
-                ),
+              child: _TimeLabel(
+                time: widget.time,
+                showPending:
+                    widget.isMe && widget.status == MessageStatus.pending,
+                color: muted,
               ),
             ),
           ],
@@ -1287,6 +1411,150 @@ class _EmptyConversation extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+//  Sheet fuer nicht gesendete Nachrichten
+// -----------------------------------------------------------------------------
+
+enum _FailedAction { retry, delete }
+
+/// Gibt die gewaehlte Aktion per Navigator.pop zurueck; ausgefuehrt wird sie
+/// in _ChatScreenState._showFailedSheet (das Sheet kennt die Nachricht nicht).
+class _FailedMessageSheet extends StatelessWidget {
+  const _FailedMessageSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.onSurfaceVariant.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                l10n.chatMessageFailedTitle,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onSurface,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                l10n.chatMessageFailedBody,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _FailedActionTile(
+              icon: Icons.refresh_rounded,
+              label: l10n.chatMessageRetry,
+              subtitle: l10n.chatMessageRetrySubtitle,
+              onTap: () => Navigator.pop(context, _FailedAction.retry),
+            ),
+            const SizedBox(height: 8),
+            _FailedActionTile(
+              icon: Icons.delete_outline_rounded,
+              label: l10n.chatMessageDelete,
+              subtitle: l10n.chatMessageDeleteSubtitle,
+              onTap: () => Navigator.pop(context, _FailedAction.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// Gleicher Look wie die Aktions-Kacheln im "Neue Unterhaltung"-Sheet
+// (messenger.dart, _ActionTile), nur ohne Pfeil.
+class _FailedActionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _FailedActionTile({
+    required this.icon,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surfaceContainerHigh.withValues(alpha: 0.5),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: AppColors.primary, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

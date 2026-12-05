@@ -233,6 +233,30 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+  // Logout-Warnung: alles, was der DB-Wipe beim Abmelden unwiderruflich
+  // loescht, obwohl der Partner es nie bekommen hat. failed zaehlt mit —
+  // die kann man vorher noch per "Erneut senden" retten. Kein senderId-Filter
+  // noetig: pending/failed setzt nur der eigene Sendepfad, eingehende
+  // Nachrichten stehen immer auf dem Default sent.
+  Future<int> countUnsentMessages() async {
+    const unsent = [MessageStatus.pending, MessageStatus.failed];
+
+    // countAll(filter:) = SELECT COUNT(*) ... WHERE status IN (...).
+    // Den Ausdruck in einer Variable halten: read() braucht dieselbe Instanz.
+    final dmCount = countAll(filter: dmChatHistory.status.isInValues(unsent));
+    final groupCount =
+        countAll(filter: groupChatHistory.status.isInValues(unsent));
+
+    final dms = await (selectOnly(dmChatHistory)..addColumns([dmCount]))
+        .map((row) => row.read(dmCount) ?? 0)
+        .getSingle();
+    final groups = await (selectOnly(groupChatHistory)
+          ..addColumns([groupCount]))
+        .map((row) => row.read(groupCount) ?? 0)
+        .getSingle();
+    return dms + groups;
+  }
+
   // Chat-Fenster: Wir laden nie den kompletten Verlauf in den Speicher,
   // sondern nur die juengsten N Nachrichten. Dafuer MUSS absteigend sortiert
   // werden (neueste zuerst) — nur so greift das LIMIT das richtige Ende.
@@ -264,6 +288,44 @@ class AppDatabase extends _$AppDatabase {
           ..limit(chatWindowSize))
         .watch();
   }
+
+  // Fuer den Retry: die eigene Nachricht anhand ihrer client_msg_id.
+  Future<DmChatHistoryData?> getOwnDm(String clientMsgId) {
+    return (select(dmChatHistory)
+          ..where((t) => t.clientMsgId.equals(clientMsgId)))
+        .getSingleOrNull();
+  }
+
+  Future<GroupChatHistoryData?> getOwnGroupMessage(String clientMsgId) {
+    return (select(groupChatHistory)
+          ..where((t) => t.clientMsgId.equals(clientMsgId)))
+        .getSingleOrNull();
+  }
+
+  // Loescht NUR failed-Nachrichten: eine schon gesendete kann so nie lokal
+  // verschwinden, auch nicht durch einen UI-Bug. Rueckgabe = geloeschte Zeilen.
+  Future<int> deleteFailedMessage({
+    required bool isGroup,
+    required String clientMsgId,
+  }) {
+    if (isGroup) {
+      return (delete(groupChatHistory)
+            ..where(
+              (t) =>
+                  t.clientMsgId.equals(clientMsgId) &
+                  t.status.equalsValue(MessageStatus.failed),
+            ))
+          .go();
+    }
+    return (delete(dmChatHistory)
+          ..where(
+            (t) =>
+                t.clientMsgId.equals(clientMsgId) &
+                t.status.equalsValue(MessageStatus.failed),
+          ))
+        .go();
+  }
+
 
   Stream<List<OpenChat>> watchAllContacts() {
     return select(openChats).watch();

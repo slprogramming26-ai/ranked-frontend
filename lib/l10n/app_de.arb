@@ -1346,6 +1346,32 @@
   "@settingsLogoutMessage": {
     "description": "Logout confirmation dialog message"
   },
+  "settingsLogoutUnsentTitle": "Nachrichten gehen verloren",
+  "@settingsLogoutUnsentTitle": {
+    "description": "Logout-Warndialog (pending/failed Nachrichten in der Outbox): Titel"
+  },
+  "settingsLogoutUnsentCount": "{count, plural, =1{1 Nachricht noch nicht gesendet} other{{count} Nachrichten noch nicht gesendet}}",
+  "@settingsLogoutUnsentCount": {
+    "description": "Logout-Warndialog: Text in der roten Box",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLogoutUnsentHint": "{count, plural, =1{Beim Abmelden wird sie endgültig gelöscht. Bleib angemeldet, bis sie gesendet ist.} other{Beim Abmelden werden sie endgültig gelöscht. Bleib angemeldet, bis sie gesendet sind.}}",
+  "@settingsLogoutUnsentHint": {
+    "description": "Logout-Warndialog: Erklärung unter der Box (Plural wegen sie/ist vs. sind)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLogoutAnyway": "Trotzdem abmelden",
+  "@settingsLogoutAnyway": {
+    "description": "Logout-Warndialog: zweitrangiger, roter Bestätigen-Button"
+  },
   "settingsDeleteAccountTitle": "Account löschen?",
   "@settingsDeleteAccountTitle": {
     "description": "Delete account confirmation dialog title"
@@ -2727,5 +2753,33 @@
   "offlineStartRetryButton": "ERNEUT VERSUCHEN",
   "@offlineStartRetryButton": {
     "description": "App-Start ohne Server-Verbindung: Button für neuen Versuch"
+  },
+  "chatMessagePending": "Wird gesendet",
+  "@chatMessagePending": {
+    "description": "Chat: Screenreader-Text für das Uhr-Icon an einer noch nicht bestätigten Nachricht"
+  },
+  "chatMessageFailedTitle": "Nicht gesendet",
+  "@chatMessageFailedTitle": {
+    "description": "Chat: Überschrift im Sheet einer nicht gesendeten Nachricht (auch Screenreader-Text für das rote !)"
+  },
+  "chatMessageFailedBody": "Diese Nachricht konnte nicht zugestellt werden.",
+  "@chatMessageFailedBody": {
+    "description": "Chat: Erklärung im Sheet einer nicht gesendeten Nachricht"
+  },
+  "chatMessageRetry": "Erneut senden",
+  "@chatMessageRetry": {
+    "description": "Chat: Aktion im Sheet, nicht gesendete Nachricht nochmal schicken"
+  },
+  "chatMessageRetrySubtitle": "Kommt beim Empfänger höchstens einmal an",
+  "@chatMessageRetrySubtitle": {
+    "description": "Chat: Untertitel zu Erneut senden (kein Doppel beim Empfänger)"
+  },
+  "chatMessageDelete": "Löschen",
+  "@chatMessageDelete": {
+    "description": "Chat: Aktion im Sheet, nicht gesendete Nachricht entfernen"
+  },
+  "chatMessageDeleteSubtitle": "Entfernt sie aus diesem Chat",
+  "@chatMessageDeleteSubtitle": {
+    "description": "Chat: Untertitel zu Löschen"
   }
 }

@@ -16,6 +16,8 @@ import 'theme_provider.dart';
 import '../core/user_api_service.dart';
 import '../l10n/l10n.dart';
 import '../post/post_provider.dart';
+import '../local_data/database.dart';
+import 'logout_unsent_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -141,12 +143,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // ── Logout ────────────────────────────────────────────────────────────────
   Future<void> _handleLogout() async {
-    final confirmed = await _confirm(
-      title: context.l10n.settingsLogoutTitle,
-      message: context.l10n.settingsLogoutMessage,
-      confirmLabel: context.l10n.settingsLogout,
-      destructive: false,
-    );
+    final db = context.read<AppDatabase>();
+    final unsentMessages = await db.countUnsentMessages();
+    if (!mounted) return;
+
+    // Outbox nicht leer -> eigener Warn-Dialog: der DB-Wipe beim Logout
+    // loescht pending/failed Nachrichten, die der Partner nie bekommen hat.
+    final confirmed = unsentMessages > 0
+        ? await showLogoutUnsentDialog(context, unsentMessages)
+        : await _confirm(
+            title: context.l10n.settingsLogoutTitle,
+            message: context.l10n.settingsLogoutMessage,
+            confirmLabel: context.l10n.settingsLogout,
+            destructive: false,
+          );
     if (confirmed != true) return;
 
     setState(() => _busy = true);

@@ -1934,6 +1934,30 @@ abstract class AppLocalizations {
   /// **'Du wirst von diesem Gerät abgemeldet.'**
   String get settingsLogoutMessage;
 
+  /// Logout-Warndialog (pending/failed Nachrichten in der Outbox): Titel
+  ///
+  /// In de, this message translates to:
+  /// **'Nachrichten gehen verloren'**
+  String get settingsLogoutUnsentTitle;
+
+  /// Logout-Warndialog: Text in der roten Box
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Nachricht noch nicht gesendet} other{{count} Nachrichten noch nicht gesendet}}'**
+  String settingsLogoutUnsentCount(int count);
+
+  /// Logout-Warndialog: Erklärung unter der Box (Plural wegen sie/ist vs. sind)
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Beim Abmelden wird sie endgültig gelöscht. Bleib angemeldet, bis sie gesendet ist.} other{Beim Abmelden werden sie endgültig gelöscht. Bleib angemeldet, bis sie gesendet sind.}}'**
+  String settingsLogoutUnsentHint(int count);
+
+  /// Logout-Warndialog: zweitrangiger, roter Bestätigen-Button
+  ///
+  /// In de, this message translates to:
+  /// **'Trotzdem abmelden'**
+  String get settingsLogoutAnyway;
+
   /// Delete account confirmation dialog title
   ///
   /// In de, this message translates to:
@@ -3727,6 +3751,48 @@ abstract class AppLocalizations {
   /// In de, this message translates to:
   /// **'ERNEUT VERSUCHEN'**
   String get offlineStartRetryButton;
+
+  /// Chat: Screenreader-Text für das Uhr-Icon an einer noch nicht bestätigten Nachricht
+  ///
+  /// In de, this message translates to:
+  /// **'Wird gesendet'**
+  String get chatMessagePending;
+
+  /// Chat: Überschrift im Sheet einer nicht gesendeten Nachricht (auch Screenreader-Text für das rote !)
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gesendet'**
+  String get chatMessageFailedTitle;
+
+  /// Chat: Erklärung im Sheet einer nicht gesendeten Nachricht
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Nachricht konnte nicht zugestellt werden.'**
+  String get chatMessageFailedBody;
+
+  /// Chat: Aktion im Sheet, nicht gesendete Nachricht nochmal schicken
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut senden'**
+  String get chatMessageRetry;
+
+  /// Chat: Untertitel zu Erneut senden (kein Doppel beim Empfänger)
+  ///
+  /// In de, this message translates to:
+  /// **'Kommt beim Empfänger höchstens einmal an'**
+  String get chatMessageRetrySubtitle;
+
+  /// Chat: Aktion im Sheet, nicht gesendete Nachricht entfernen
+  ///
+  /// In de, this message translates to:
+  /// **'Löschen'**
+  String get chatMessageDelete;
+
+  /// Chat: Untertitel zu Löschen
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernt sie aus diesem Chat'**
+  String get chatMessageDeleteSubtitle;
 }
 
 class _AppLocalizationsDelegate

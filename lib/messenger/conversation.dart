@@ -1,4 +1,5 @@
 import '../local_data/database.dart';
+import '../local_data/tables.dart' show MessageStatus;
 import 'messenger_api_service.dart';
 
 typedef ChatHeader = ({String title, String? avatarUrl});
@@ -7,11 +8,17 @@ class ChatMessage {
   final int senderId;
   final String message;
   final DateTime createdAt;
+  final MessageStatus status;
+  // null bei alten Nachrichten (vor der Outbox) und bei eingehenden von
+  // aelteren App-Versionen. Eigene failed-Nachrichten haben immer eine.
+  final String? clientMsgId;
 
   const ChatMessage({
     required this.senderId,
     required this.message,
     required this.createdAt,
+    required this.status,
+    this.clientMsgId,
   });
 }
 
@@ -22,6 +29,13 @@ abstract class Conversation {
   Stream<List<ChatMessage>> watch();
   Stream<ChatHeader> watchHeader();
   void send(String text);
+
+  /// Eigene failed-Nachricht erneut senden (gleiche client_msg_id).
+  Future<void> retry(ChatMessage msg);
+
+  /// Eigene failed-Nachricht lokal loeschen. Schon gesendete bleiben
+  /// (Schutz in AppDatabase.deleteFailedMessage).
+  Future<void> deleteFailed(ChatMessage msg);
 }
 
 class DmConversation implements Conversation {
@@ -56,6 +70,22 @@ class DmConversation implements Conversation {
     service.sendDirectMessage(peerId, text);
   }
 
+  // Ohne clientMsgId kein Retry/Loeschen: der Server koennte das Duplikat
+  // nicht erkennen. Betrifft nur Alt-Nachrichten, die nie failed sind.
+  @override
+  Future<void> retry(ChatMessage msg) async {
+    final id = msg.clientMsgId;
+    if (id == null) return;
+    await service.retryMessage(isGroup: false, clientMsgId: id);
+  }
+
+  @override
+  Future<void> deleteFailed(ChatMessage msg) async {
+    final id = msg.clientMsgId;
+    if (id == null) return;
+    await db.deleteFailedMessage(isGroup: false, clientMsgId: id);
+  }
+
   @override
   Stream<List<ChatMessage>> watch() {
     // Die DB liefert absteigend (neueste zuerst, wegen des LIMIT-Fensters).
@@ -70,6 +100,8 @@ class DmConversation implements Conversation {
                   senderId: r.senderId,
                   message: r.message,
                   createdAt: r.createdAt,
+                  clientMsgId: r.clientMsgId,
+                  status: r.status,
                 ),
               )
               .toList(),
@@ -79,10 +111,12 @@ class DmConversation implements Conversation {
   @override
   Stream<ChatHeader> watchHeader() => db
       .watchOpenChat(id: peerId, isGroupChat: false)
-      .map((row) => (
-  title: row?.username ?? title,          // Zeile weg -> Schnappschuss
-  avatarUrl: row == null ? avatarUrl : row.avatarUrl,
-  ))
+      .map(
+        (row) => (
+          title: row?.username ?? title, // Zeile weg -> Schnappschuss
+          avatarUrl: row == null ? avatarUrl : row.avatarUrl,
+        ),
+      )
       .distinct();
 }
 
@@ -118,6 +152,8 @@ class GroupConversation implements Conversation {
                   senderId: r.senderId,
                   message: r.message,
                   createdAt: r.createdAt,
+                  clientMsgId: r.clientMsgId,
+                  status: r.status,
                 ),
               )
               .toList(),
@@ -139,6 +175,21 @@ class GroupConversation implements Conversation {
   void send(String text) {
     if (text.trim().isEmpty) return;
     service.sendGroupMessage(groupChatId, text);
+  }
+
+  // Siehe DmConversation.retry/deleteFailed.
+  @override
+  Future<void> retry(ChatMessage msg) async {
+    final id = msg.clientMsgId;
+    if (id == null) return;
+    await service.retryMessage(isGroup: true, clientMsgId: id);
+  }
+
+  @override
+  Future<void> deleteFailed(ChatMessage msg) async {
+    final id = msg.clientMsgId;
+    if (id == null) return;
+    await db.deleteFailedMessage(isGroup: true, clientMsgId: id);
   }
 
   @override

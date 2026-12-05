@@ -306,6 +306,10 @@
   "settingsDeleteAccount": "Delete account",
   "settingsLogoutTitle": "Log out?",
   "settingsLogoutMessage": "You will be logged out from this device.",
+  "settingsLogoutUnsentTitle": "Messages will be lost",
+  "settingsLogoutUnsentCount": "{count, plural, =1{1 message not sent yet} other{{count} messages not sent yet}}",
+  "settingsLogoutUnsentHint": "{count, plural, =1{Logging out deletes it for good. Stay logged in until it has been sent.} other{Logging out deletes them for good. Stay logged in until they have been sent.}}",
+  "settingsLogoutAnyway": "Log out anyway",
   "settingsDeleteAccountTitle": "Delete account?",
   "settingsDeleteAccountMessage": "Your account, all posts, votes and comments will be permanently deleted. This cannot be undone.",
   "settingsDeleteAccountButton": "Delete permanently",
@@ -604,5 +608,12 @@
   "editProfileVibesHint": "Pick up to {max}",
   "offlineStartTitle": "No connection",
   "offlineStartMessage": "We can't reach the server right now. Your chats and unsent messages stay on your device.",
-  "offlineStartRetryButton": "TRY AGAIN"
+  "offlineStartRetryButton": "TRY AGAIN",
+  "chatMessagePending": "Sending",
+  "chatMessageFailedTitle": "Not sent",
+  "chatMessageFailedBody": "This message couldn't be delivered.",
+  "chatMessageRetry": "Send again",
+  "chatMessageRetrySubtitle": "Arrives at most once",
+  "chatMessageDelete": "Delete",
+  "chatMessageDeleteSubtitle": "Removes it from this chat"
 }

@@ -1035,6 +1035,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsLogoutMessage => 'Du wirst von diesem Gerät abgemeldet.';
 
   @override
+  String get settingsLogoutUnsentTitle => 'Nachrichten gehen verloren';
+
+  @override
+  String settingsLogoutUnsentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Nachrichten noch nicht gesendet',
+      one: '1 Nachricht noch nicht gesendet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsLogoutUnsentHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Beim Abmelden werden sie endgültig gelöscht. Bleib angemeldet, bis sie gesendet sind.',
+      one:
+          'Beim Abmelden wird sie endgültig gelöscht. Bleib angemeldet, bis sie gesendet ist.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLogoutAnyway => 'Trotzdem abmelden';
+
+  @override
   String get settingsDeleteAccountTitle => 'Account löschen?';
 
   @override
@@ -2139,4 +2169,27 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get offlineStartRetryButton => 'ERNEUT VERSUCHEN';
+
+  @override
+  String get chatMessagePending => 'Wird gesendet';
+
+  @override
+  String get chatMessageFailedTitle => 'Nicht gesendet';
+
+  @override
+  String get chatMessageFailedBody =>
+      'Diese Nachricht konnte nicht zugestellt werden.';
+
+  @override
+  String get chatMessageRetry => 'Erneut senden';
+
+  @override
+  String get chatMessageRetrySubtitle =>
+      'Kommt beim Empfänger höchstens einmal an';
+
+  @override
+  String get chatMessageDelete => 'Löschen';
+
+  @override
+  String get chatMessageDeleteSubtitle => 'Entfernt sie aus diesem Chat';
 }

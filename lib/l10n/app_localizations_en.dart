@@ -1024,6 +1024,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'You will be logged out from this device.';
 
   @override
+  String get settingsLogoutUnsentTitle => 'Messages will be lost';
+
+  @override
+  String settingsLogoutUnsentCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages not sent yet',
+      one: '1 message not sent yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsLogoutUnsentHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Logging out deletes them for good. Stay logged in until they have been sent.',
+      one:
+          'Logging out deletes it for good. Stay logged in until it has been sent.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLogoutAnyway => 'Log out anyway';
+
+  @override
   String get settingsDeleteAccountTitle => 'Delete account?';
 
   @override
@@ -2113,4 +2143,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineStartRetryButton => 'TRY AGAIN';
+
+  @override
+  String get chatMessagePending => 'Sending';
+
+  @override
+  String get chatMessageFailedTitle => 'Not sent';
+
+  @override
+  String get chatMessageFailedBody => 'This message couldn\'t be delivered.';
+
+  @override
+  String get chatMessageRetry => 'Send again';
+
+  @override
+  String get chatMessageRetrySubtitle => 'Arrives at most once';
+
+  @override
+  String get chatMessageDelete => 'Delete';
+
+  @override
+  String get chatMessageDeleteSubtitle => 'Removes it from this chat';
 }
