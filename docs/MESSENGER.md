@@ -140,7 +140,7 @@ Nebeneffekt von Schritt 2: Der Sync geht über `ApiClient`. Ist der Access-Token
 |---|---|
 | Verbindung still tot (Funkloch, OS kappt im Standby) | `dart:io` schickt alle **20 s** ein Ping. Bleibt das Pong aus, wird geschlossen → `_handleDrop` |
 | `_handleDrop`, normal | `_scheduleReconnect`: Backoff **1, 2, 4, 8, 16 s**, gedeckelt bei 30 s. Jede empfangene Nachricht setzt den Zähler auf 0 |
-| Sync in `_doConnect` scheitert (z. B. Flugmodus) | Log `[WS] Sync fehlgeschlagen`, `_scheduleReconnect` mit demselben Backoff. Kein WS, bis ein Sync klappt |
+| Sync in `_doConnect` scheitert (Flugmodus, oder ein Endpunkt antwortet nicht mit 200) | Log `[WS] Sync fehlgeschlagen`, `_scheduleReconnect` mit demselben Backoff. Kein WS, bis ein Sync klappt |
 | `_handleDrop`, Close-Code **4003** (Account gesperrt) | **Kein** Reconnect. `ApiClient.checkSuspension()` macht einen REST-Call, der liefert das 403 mit Sperr-Details → Zwangs-Logout + Sperr-Screen (siehe `AUTH.md`) |
 | `_handleDrop` nach `disconnect()` | `_manuallyClosed` ist true → nichts tun |
 | App kommt in den Vordergrund (`resumed`) | `MessengerController.didChangeAppLifecycleState` → `reconnect()`: wartet einen laufenden Aufbau ab, dann `disconnect()` + `connect()`. Also **immer** frische Verbindung + Nachsync |
@@ -186,8 +186,8 @@ Den Close-Code liest `_handleDrop` **bevor** `_channel` genullt wird, danach wä
 
 | Endpunkt | Wofür |
 |---|---|
-| GET `/messages/?since=…` | alle DMs (beide Richtungen), global für alle Partner |
-| GET `/messages/group/{id}?since=…` | Verlauf einer Gruppe |
+| GET `/messages/?since=…&limit=…&skip=…` | alle DMs (beide Richtungen), global für alle Partner, seitenweise (Abschnitt 3) |
+| GET `/messages/group/{id}?since=…&limit=…&skip=…` | Verlauf einer Gruppe, seitenweise |
 | GET `/group_chat/my` | meine Gruppen (id, Name, Bild) → Discovery |
 | GET `/group_chat/{id}/members` | Mitglieder + Rollen (Info-Sheet, Rekey) |
 | POST `/group_chat/create`, `/join/{code}`, `/group_chat_join_code/{id}`, `/{id}/transfer/{user}`, `/{id}/picture` | Gruppe anlegen, beitreten, Code, übergeben, Bild |
@@ -216,17 +216,61 @@ Kein Marker = alles holen (z.B. nach frischem Login, die DB wurde ja geleert).
 
 ```
 _syncAll()
- 1. DMs:  GET /messages/?since=<dm-Marker>
-          → entschlüsseln, saveDm, Partner sammeln
-          → je Partner OpenChat sicherstellen (Anfrage-Regel, s.u.)
+ 1. DMs:  Seite für Seite GET /messages/?since=<dm-Marker − 5 s>&limit=200&skip=…
+          → pro Seite: erst entschlüsseln, dann in EINER Transaktion saveDm
+          → Partner sammeln
+          → nach der letzten Seite: je Partner OpenChat sicherstellen (Anfrage-Regel, s.u.)
           → dm-Marker = neuestes created_at
+          → Antwort ≠ 200 → throw (siehe „Fehler“ unten)
  2. Discovery: GET /group_chat/my
           ├─ ok   → je Gruppe _upsertGroupFromServer (Name/Bild angleichen)
           │         → _pruneGroups: lokal bekannt, Server nicht mehr → samt Verlauf löschen
           └─ Fehler (null) → NICHTS löschen (ein Server-Schluckauf darf nicht alles abräumen)
- 3. Je Gruppe in OpenChats: GET /messages/group/{id}?since=<group-Marker>
-          → entschlüsseln, saveGroupMessage, Marker fortschreiben
+ 3. Je Gruppe in OpenChats: gleiche Seiten-Schleife auf /messages/group/{id}
+          → 403/404 → nur diese Gruppe überspringen
+          → sonst ≠ 200 → throw
+          → nach der letzten Seite: Marker fortschreiben
 ```
+
+### Paging: warum und wie
+
+Der Server liefert pro Aufruf höchstens `limit` Nachrichten (Default 200, Maximum 500). Er sortiert absteigend, schneidet ab und dreht die Seite dann um. Ohne Schleife holte der Sync also nur die **neuesten** 200. Waren seit dem Marker mehr dazugekommen, fehlte die Mitte für immer, weil der Marker danach schon auf der neuesten stand. Beim DM-Endpunkt gilt das Limit **global über alle Partner**, das passiert also schneller, als man denkt.
+
+So läuft die Schleife (`_syncPageSize = 200`):
+
+```
+skip = 0
+while (true)
+  GET …&limit=200&skip=<skip>          ← Seite 1 = die neuesten 200, Seite 2 = die 200 davor, …
+  ≠ 200 → throw
+  Phase 1: ganze Seite entschlüsseln   (ohne Transaktion)
+  Phase 2: ganze Seite speichern       (eine _db.transaction)
+  Seite kürzer als 200 → break         ← nichts Älteres mehr
+  skip += Seitenlänge
+OpenChats sicherstellen, Marker setzen ← erst NACH der letzten Seite
+```
+
+Die drei heiklen Stellen:
+
+- **Marker erst ganz am Ende.** Bricht der Sync mitten in Seite 3 ab, bleibt der alte Marker stehen. Der nächste Sync holt dann alles noch einmal. Die doppelten Nachrichten fliegen beim Speichern raus (`client_msg_id` unique + `insertOrIgnore`). Würde der Marker schon nach Seite 1 auf die neueste springen, wären die Seiten 2 und 3 verloren.
+- **Entschlüsseln außerhalb der Transaktion.** `_decryptDm`/`_decryptGroup` holen eventuell einen Schlüssel übers Netz. Liefe das innerhalb der Transaktion, wäre die DB so lange gesperrt, und der Live-Empfang müsste warten. Darum: erst die Seite in eine Liste im Speicher entschlüsseln, dann in einem Rutsch speichern.
+- **Eine Transaktion pro Seite.** Drift-Streams feuern erst beim Commit. Das gibt einen UI-Rebuild pro Seite statt bis zu 400 (Speichern + Sync-Echo pro Nachricht).
+
+Kommt während des Blätterns eine neue Nachricht beim Server an, verschiebt sie das Offset um eins. Dadurch wird eine Nachricht **doppelt** geholt, es fehlt aber keine. Doppelt ist dank Dedupe egal.
+
+### Überlappung (`_syncOverlap = 5 s`)
+
+Der Server stempelt `created_at` beim **Start** seiner Transaktion, sichtbar wird die Nachricht aber erst beim **Commit**. Eine langsame Transaktion kann also ein `created_at` haben, das **vor** einer schon gesehenen Nachricht liegt. Mit exklusivem `since` wäre sie für immer übersprungen. Darum fragt der Sync ab `Marker − 5 s` an. Was doppelt kommt, fliegt beim Speichern raus, und `updateSyncMarker` lässt den Marker nie zurückspringen.
+
+Nachrichten **ohne** `client_msg_id` werden dabei nicht gesondert dedupliziert (sie hätten keinen Unique-Schlüssel). Bewusst so: Der Altbestand ohne ID ist auf dem Server gelöscht.
+
+### Fehler
+
+| Antwort | Was passiert | Warum |
+|---|---|---|
+| DM-Endpunkt ≠ 200 | `throw` → `_doConnect` öffnet den WS **nicht**, `_scheduleReconnect` | Früher stand dort ein stilles `return`. Dann ging der WS trotzdem auf, und die erste Live-Nachricht schob den Marker über die Lücke. |
+| Gruppe 403 / 404 | nur diese Gruppe überspringen | Nicht mehr Mitglied oder Gruppe gelöscht. Aufräumen macht `_pruneGroups` beim nächsten Sync. Ein `throw` hielte sonst den ganzen Messenger offline. |
+| Gruppe sonst ≠ 200 | `throw` wie bei DMs | |
 
 **Der Sync heilt die Outbox.** Taucht im Verlauf eine **eigene** Nachricht mit `client_msg_id` auf, setzt der Sync sie per `markMessageStatus` auf `sent`, auch von `failed` aus. Das ist nötig, weil `saveDm`/`saveGroupMessage` mit `insertOrIgnore` speichern: Das Echo der eigenen pending-Zeile würde sonst ignoriert, und der Status bliebe hängen. Es deckt zwei Fälle ab:
 - Die Nachricht wurde gespeichert, aber das Ack ging mit der Verbindung verloren.
@@ -412,7 +456,7 @@ Der Server hat einen Unique-Index auf `(sender_id, client_msg_id)`. Kommt eine N
 |---|---|---|---|
 | 1 | ~~DM ohne Verbindung geht still verloren.~~ | — | **Gelöst** (Outbox, Phase A, 12/2026): `pending` + `_flushOutbox` beim Connect, DM-Ack wird ausgewertet. |
 | 2 | ~~Gruppen-Send scheitert ohne Fehlermarkierung.~~ | — | **Gelöst** (Outbox): `failed` + rotes „!“ + Erneut senden/Löschen. |
-| 3 | Mögliche Lücke beim Connect: Kommt eine Nachricht beim Server an, **nachdem** `_syncAll` fertig ist, aber **bevor** der WebSocket offen ist, wird sie weder live noch per Sync geliefert. Die nächste Live-Nachricht schiebt den Marker darüber hinweg. | niedrig | Prüfen, ob das Gateway beim Connect Verpasstes nachliefert. Falls nicht: Marker nur im REST-Sync fortschreiben oder nach dem WS-Open kurz nachsyncen. |
+| 3 | Mögliche Lücke beim Connect: Kommt eine Nachricht beim Server an, **nachdem** `_syncAll` fertig ist, aber **bevor** der WebSocket offen ist, wird sie weder live noch per Sync geliefert. Die nächste Live-Nachricht schiebt den Marker darüber hinweg. | niedrig | Geprüft (12/2026): Das Gateway liefert beim Connect **nichts** nach (Redis Pub/Sub). Lösung in Phase B2: erst WS öffnen, dann syncen, Live schreibt keinen Marker mehr. |
 | 4 | ~~`_awaitGroupResponse` ordnet Antworten nur per Gruppen-ID zu.~~ | — | **Gelöst:** Das Backend schickt `client_msg_id` in allen Antworten zurück, `_awaitGroupResponse` filtert darauf. |
 | 5 | Der Access-Token steht in der WS-URL (Query-String) und kann so in Server-/Proxy-Logs landen. | bekannt | Hingenommen. Er ist kurzlebig (~30 min). |
 | 6 | Bei jedem `resumed` gibt es einen kompletten Reconnect + Sync, auch wenn die Verbindung noch gesund war. | niedrig | Bewusst so: einfach und robust. Optimieren nur bei spürbarer Last. |

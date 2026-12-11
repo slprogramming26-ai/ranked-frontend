@@ -206,6 +206,28 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  // Sync: Welche dieser clientMsgIds habe ich schon, und mit welchem Status?
+  // EINE Abfrage pro Seite statt einer pro Nachricht. Nicht enthalten = neu.
+  // Nur eigene Zeilen koennen pending/failed sein, fremde stehen immer auf
+  // sent (Default) -> der Status allein sagt dem Sync, was zu tun ist.
+  Future<Map<String, MessageStatus>> knownStatuses({
+    required bool isGroup,
+    required List<String> clientMsgIds,
+  }) async {
+    if (clientMsgIds.isEmpty) return {};
+    if (isGroup) {
+      final rows = await (select(groupChatHistory)
+            ..where((t) => t.clientMsgId.isIn(clientMsgIds)))
+          .get();
+      return {for (final r in rows) r.clientMsgId!: r.status};
+    } else {
+      final rows = await (select(dmChatHistory)
+            ..where((t) => t.clientMsgId.isIn(clientMsgIds)))
+          .get();
+      return {for (final r in rows) r.clientMsgId!: r.status};
+    }
+  }
+
   // Outbox: eigene, noch unbestaetigte Nachrichten — aelteste zuerst, damit
   // der Retry die Reihenfolge im Chat einhaelt. Ohne clientMsgId kein Retry
   // (der Server koennte das Duplikat nicht erkennen).

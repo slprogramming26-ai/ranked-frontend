@@ -27,11 +27,10 @@ extension MessengerSync on MessengerApiService {
           createdAt: dm.createdAt,
           clientMsgId: dm.clientMsgId,
         );
-        // Kein REST-Nachsync pro Live-Nachricht — die Nachricht ist ja gerade
-        // schon angekommen. Nur den Marker fortschreiben, damit der naechste
-        // _syncAll (beim Reconnect) nicht alles Live-Empfangene nochmal holt.
-        // Luecken (verpasste Nachrichten) deckt der (Re)connect-Sync ab.
-        await _db.updateSyncMarker('dm', dm.createdAt.toUtc());
+        // KEIN Marker hier: Eine Live-Nachricht weiss nicht, ob davor etwas
+        // fehlt. Den Marker ("bis hier lueckenlos") schreibt nur der REST-Sync
+        // nach seiner letzten Seite. Preis: der naechste Sync holt Live-
+        // Empfangenes nochmal, das sortiert er vor dem Entschluesseln aus.
       case InComingGroupChat g:
         await _ensureGroupOpenChat(g.groupChatId);
         final plaintext = await _decryptGroup(
@@ -46,8 +45,7 @@ extension MessengerSync on MessengerApiService {
           createdAt: g.createdAt,
           clientMsgId: g.clientMsgId,
         );
-        // Wie bei DMs: nur Marker fortschreiben statt HTTP-GET pro Nachricht.
-        await _db.updateSyncMarker('group:${g.groupChatId}', g.createdAt.toUtc());
+        // Wie bei DMs: kein Marker im Live-Pfad.
       case MessageAck(:final clientMsgId?):          // ? = nur wenn nicht null
         await _markOwn(clientMsgId, MessageStatus.sent);
       case ChatErrorEvent(:final clientMsgId?, retryable: false):
@@ -230,7 +228,7 @@ extension MessengerSync on MessengerApiService {
     }
   }
 
-  static const _syncPageSize = 5; // B1e-TEST! Danach zurueck auf 200
+  static const _syncPageSize = 200;
 
   // Ueberlappung beim Nachsync: Der Server stempelt created_at beim START
   // der Transaktion, sichtbar wird die Nachricht erst beim Commit. Eine
@@ -263,7 +261,18 @@ extension MessengerSync on MessengerApiService {
       }
       final page = (jsonDecode(response.body) as List)
           .cast<Map<String, dynamic>>();
-      debugPrint('B1e DM-Sync: skip=$skip since=$from -> ${page.length}'); // B1e-TEST
+
+      // Phase 0: Was von dieser Seite habe ich schon? (EINE Abfrage)
+      // Seit Live keinen Marker mehr schreibt, holt jeder Sync alles Live-
+      // Empfangene nochmal - das soll nicht erneut entschluesselt werden.
+      final known = await _db.knownStatuses(
+        isGroup: false,
+        clientMsgIds: [
+          for (final m in page)
+            if (m['client_msg_id'] case final String id) id,
+        ],
+      );
+      final echoOnly = <String>[]; // bekannt + pending/failed -> nur auf sent
 
       // Phase 1: ganze Seite entschluesseln, OHNE DB-Transaktion.
       // _decryptDm holt evtl. einen Key uebers Netz - laege das in der
@@ -282,6 +291,22 @@ extension MessengerSync on MessengerApiService {
         final createdAt = DateTime.parse(m['created_at'] as String).toUtc();
         // Partner = die Seite, die nicht ich bin
         final partnerId = senderId == _myUserId ? recipientId : senderId;
+        final clientMsgId = m['client_msg_id'] as String?;
+
+        // IMMER sammeln, auch fuer bekannte Nachrichten: sonst bliebe der
+        // Marker stehen, wenn eine Seite nur aus Bekanntem besteht.
+        partners.add(partnerId);
+        if (senderId == _myUserId) wroteTo.add(partnerId);
+        if (newest == null || createdAt.isAfter(newest)) newest = createdAt;
+
+        // Schon da? Dann nicht entschluesseln. Ist sie noch pending/failed
+        // (geht nur bei eigenen), nur das Sync-Echo merken.
+        final status = known[clientMsgId];
+        if (status != null) {
+          if (status != MessageStatus.sent) echoOnly.add(clientMsgId!);
+          continue;
+        }
+
         // entschlüsseln
         final plaintext = await _decryptDm(m['message'] as String, partnerId);
 
@@ -290,12 +315,8 @@ extension MessengerSync on MessengerApiService {
           recipientId: recipientId,
           plaintext: plaintext,
           createdAt: createdAt,
-          clientMsgId: m['client_msg_id'] as String?,
+          clientMsgId: clientMsgId,
         ));
-
-        partners.add(partnerId);
-        if (senderId == _myUserId) wroteTo.add(partnerId);
-        if (newest == null || createdAt.isAfter(newest)) newest = createdAt;
       } // Ende for
 
       // Phase 2: ganze Seite in EINER Transaktion speichern. Drift-Streams
@@ -320,6 +341,14 @@ extension MessengerSync on MessengerApiService {
               status: MessageStatus.sent,
             );
           }
+        }
+        // Sync-Echo fuer die bekannten pending/failed aus Phase 0.
+        for (final id in echoOnly) {
+          await _db.markMessageStatus(
+            isGroup: false,
+            clientMsgId: id,
+            status: MessageStatus.sent,
+          );
         }
       });
 
@@ -361,7 +390,16 @@ extension MessengerSync on MessengerApiService {
       }
       final page = (jsonDecode(response.body) as List)
           .cast<Map<String, dynamic>>();
-      debugPrint('B1e Gruppe $groupId: skip=$skip since=$from -> ${page.length}'); // B1e-TEST
+
+      // Phase 0: Was von dieser Seite habe ich schon? Siehe _syncDmHistory.
+      final known = await _db.knownStatuses(
+        isGroup: true,
+        clientMsgIds: [
+          for (final m in page)
+            if (m['client_msg_id'] case final String id) id,
+        ],
+      );
+      final echoOnly = <String>[]; // bekannt + pending/failed -> nur auf sent
 
       // Phase 1: entschluesseln ohne Transaktion (Sender-Key kann uebers
       // Netz kommen), siehe _syncDmHistory.
@@ -374,6 +412,21 @@ extension MessengerSync on MessengerApiService {
       })>[];
       for (final m in page) {
         final createdAt = DateTime.parse(m['created_at'] as String).toUtc();
+        final clientMsgId = m['client_msg_id'] as String?;
+
+        // IMMER merken, auch fuer bekannte (sonst bleibt der Marker stehen).
+        if (newestMessageTime == null ||
+            createdAt.isAfter(newestMessageTime)) {
+          newestMessageTime = createdAt;
+        }
+
+        // Schon da? Nicht entschluesseln, hoechstens Sync-Echo merken.
+        final status = known[clientMsgId];
+        if (status != null) {
+          if (status != MessageStatus.sent) echoOnly.add(clientMsgId!);
+          continue;
+        }
+
         final plaintext = await _decryptGroup(
           m['message'] as String,
           groupId,
@@ -385,13 +438,8 @@ extension MessengerSync on MessengerApiService {
           groupChatId: m['group_chat_id'] as int,
           plaintext: plaintext,
           createdAt: createdAt,
-          clientMsgId: m['client_msg_id'] as String?,
+          clientMsgId: clientMsgId,
         ));
-
-        if (newestMessageTime == null ||
-            createdAt.isAfter(newestMessageTime)) {
-          newestMessageTime = createdAt;
-        }
       } // Ende for
 
       // Phase 2: ganze Seite in EINER Transaktion (1 Stream-Feuer pro Seite).
@@ -413,6 +461,14 @@ extension MessengerSync on MessengerApiService {
               status: MessageStatus.sent,
             );
           }
+        }
+        // Sync-Echo fuer die bekannten pending/failed aus Phase 0.
+        for (final id in echoOnly) {
+          await _db.markMessageStatus(
+            isGroup: true,
+            clientMsgId: id,
+            status: MessageStatus.sent,
+          );
         }
       });
 
