@@ -230,118 +230,201 @@ extension MessengerSync on MessengerApiService {
     }
   }
 
+  static const _syncPageSize = 5; // B1e-TEST! Danach zurueck auf 200
+
+  // Ueberlappung beim Nachsync: Der Server stempelt created_at beim START
+  // der Transaktion, sichtbar wird die Nachricht erst beim Commit. Eine
+  // langsame Transaktion kann also einen created_at VOR unserem Marker haben
+  // und waere mit exklusivem `since` fuer immer uebersprungen. Darum fragen
+  // wir ein paar Sekunden frueher an. Die doppelt geholten Nachrichten
+  // fliegen beim Speichern raus (clientMsgId unique + insertOrIgnore), und
+  // updateSyncMarker laesst den Marker nie zurueckspringen.
+  static const _syncOverlap = Duration(seconds: 5);
+
   Future<void> _syncDmHistory(DateTime? since) async {
-    final uri = since == null
-        ? Uri.parse('$_baseUrl/messages/')
-        : Uri.parse(
-            '$_baseUrl/messages/?since=${since.toUtc().toIso8601String()}',
-          );
-    final response = await ApiClient.get(uri);
-    if (response.statusCode != 200) return;
-    final raw = jsonDecode(response.body) as List;
-    if (raw.isEmpty) return;
-
-    final messages = raw.cast<Map<String, dynamic>>();
-
-    // Ein globaler Endpoint -> ein globaler Marker. Wir merken uns nur das
-    // groesste created_at ueber ALLE Partner. Die Partner-IDs sammeln wir
-    // separat (als Set), um jeden Chat in der Kontaktliste sicherzustellen.
     final partners = <int>{};
-    // Anfrage-Regel nach Re-Login (DB leer, Server kennt kein "angenommen"):
-    // jemals selbst an den Partner geschrieben = angenommen, sonst Anfrage.
     final wroteTo = <int>{};
     DateTime? newest;
-
-    for (final m in messages) {
-      final senderId = m['sender_id'] as int;
-      final recipientId = m['recipient_id'] as int;
-      final createdAt = DateTime.parse(m['created_at'] as String).toUtc();
-      final otherPartyId = senderId == _myUserId ? recipientId : senderId;
-      final plaintext = await _decryptDm(m['message'] as String, otherPartyId);
-
-      await _db.saveDm(
-        senderId: senderId,
-        recipientId: recipientId,
-        message: plaintext,
-        createdAt: createdAt,
-        clientMsgId: m['client_msg_id'] as String?,
+    final from = since?.toUtc().subtract(_syncOverlap);
+    var skip = 0;
+    while (true) {
+      final uri = Uri.parse('$_baseUrl/messages/').replace(
+        queryParameters: {
+          'limit': '$_syncPageSize',
+          'skip': '$skip',
+          if (from != null) 'since': from.toIso8601String(),
+        },
       );
-
-      // Sync-Echo: Server hat unsere Nachricht -> sent, auch wenn das Ack
-      // verloren ging (insertOrIgnore hat die Zeile oben dann ignoriert).
-      // Gilt auch fuer failed: was beim Server liegt, ist angekommen.
-      final clientMsgId = m['client_msg_id'] as String?;
-      if (senderId == _myUserId && clientMsgId != null) {
-        await _db.markMessageStatus(
-          isGroup: false,
-          clientMsgId: clientMsgId,
-          status: MessageStatus.sent,
-        );
+      final response = await ApiClient.get(uri);
+      // Werfen statt still return: _doConnect fängt das ab, öffnet den WS
+      // NICHT und plant einen Reconnect. Sonst springt der Marker über die Lücke.
+      if (response.statusCode != 200) {
+        throw Exception('DM-Sync: HTTP ${response.statusCode}');
       }
+      final page = (jsonDecode(response.body) as List)
+          .cast<Map<String, dynamic>>();
+      debugPrint('B1e DM-Sync: skip=$skip since=$from -> ${page.length}'); // B1e-TEST
 
-      // Partner = die Seite, die nicht ich bin
-      final partnerId = senderId == _myUserId ? recipientId : senderId;
-      partners.add(partnerId);
-      if (senderId == _myUserId) wroteTo.add(partnerId);
+      // Phase 1: ganze Seite entschluesseln, OHNE DB-Transaktion.
+      // _decryptDm holt evtl. einen Key uebers Netz - laege das in der
+      // Transaktion, waere die DB so lange gesperrt und der Live-Empfang
+      // muesste warten.
+      final decrypted = <({
+        int senderId,
+        int recipientId,
+        String plaintext,
+        DateTime createdAt,
+        String? clientMsgId,
+      })>[];
+      for (final m in page) {
+        final senderId = m['sender_id'] as int;
+        final recipientId = m['recipient_id'] as int;
+        final createdAt = DateTime.parse(m['created_at'] as String).toUtc();
+        // Partner = die Seite, die nicht ich bin
+        final partnerId = senderId == _myUserId ? recipientId : senderId;
+        // entschlüsseln
+        final plaintext = await _decryptDm(m['message'] as String, partnerId);
 
-      if (newest == null || createdAt.isAfter(newest)) newest = createdAt;
-    }
+        decrypted.add((
+          senderId: senderId,
+          recipientId: recipientId,
+          plaintext: plaintext,
+          createdAt: createdAt,
+          clientMsgId: m['client_msg_id'] as String?,
+        ));
+
+        partners.add(partnerId);
+        if (senderId == _myUserId) wroteTo.add(partnerId);
+        if (newest == null || createdAt.isAfter(newest)) newest = createdAt;
+      } // Ende for
+
+      // Phase 2: ganze Seite in EINER Transaktion speichern. Drift-Streams
+      // feuern erst beim Commit -> 1 UI-Rebuild pro Seite statt bis zu 400.
+      await _db.transaction(() async {
+        for (final d in decrypted) {
+          await _db.saveDm(
+            senderId: d.senderId,
+            recipientId: d.recipientId,
+            message: d.plaintext,
+            createdAt: d.createdAt,
+            clientMsgId: d.clientMsgId,
+          );
+
+          // Sync-Echo: Server hat unsere Nachricht -> sent, auch wenn das Ack
+          // verloren ging (insertOrIgnore hat die Zeile oben dann ignoriert).
+          // Gilt auch fuer failed: was beim Server liegt, ist angekommen.
+          if (d.senderId == _myUserId && d.clientMsgId != null) {
+            await _db.markMessageStatus(
+              isGroup: false,
+              clientMsgId: d.clientMsgId!,
+              status: MessageStatus.sent,
+            );
+          }
+        }
+      });
+
+      // Weniger als eine volle Seite = es gibt nichts Älteres mehr.
+      if (page.length < _syncPageSize) break;
+      skip += page.length;
+    } // Ende while
 
     for (final partnerId in partners) {
-      await _ensureDmOpenChat(partnerId, pending: !wroteTo.contains(partnerId));
+      await _ensureDmOpenChat(
+        partnerId,
+        pending: !wroteTo.contains(partnerId),
+      );
     }
+    // Marker erst NACH der letzten Seite.
     if (newest != null) await _db.updateSyncMarker('dm', newest);
   }
 
   Future<void> _syncGroupHistory(int groupId, DateTime? since) async {
-    final uri = since == null
-        ? Uri.parse('$_baseUrl/messages/group/$groupId')
-        : Uri.parse(
-            '$_baseUrl/messages/group/$groupId?since=${since.toUtc().toIso8601String()}',
-          );
-    final response = await ApiClient.get(uri);
-    if (response.statusCode != 200) return;
-
-    final raw = jsonDecode(response.body) as List;
-
-    if (raw.isEmpty) return; // nichts Neues -> einfach fertig, kein Fehler
-    final messages = raw.cast<Map<String, dynamic>>();
-
-    await _ensureGroupOpenChat(groupId);
     DateTime? newestMessageTime;
-
-    for (var m in messages) {
-      final createdAt = DateTime.parse(m['created_at'] as String).toUtc();
-      final senderId = m['sender_id'] as int;
-      final plaintext = await _decryptGroup(
-        m['message'] as String,
-        groupId,
-        m['key_version'] as int?,
+    final from = since?.toUtc().subtract(_syncOverlap); // siehe _syncOverlap
+    var skip = 0;
+    while (true) {
+      final uri = Uri.parse('$_baseUrl/messages/group/$groupId').replace(
+        queryParameters: {
+          'limit': '$_syncPageSize',
+          'skip': '$skip',
+          if (from != null) 'since': from.toIso8601String(),
+        },
       );
+      final response = await ApiClient.get(uri);
+      // 403/404 = nicht mehr Mitglied bzw. Gruppe weg -> nur DIESE Gruppe
+      // ueberspringen (aufraeumen macht _pruneGroups beim naechsten Sync).
+      // Werfen wuerde den ganzen Messenger offline halten.
+      if (response.statusCode == 403 || response.statusCode == 404) return;
+      // Alles andere wie bei DMs: werfen -> _doConnect plant Reconnect.
+      if (response.statusCode != 200) {
+        throw Exception('Gruppen-Sync $groupId: HTTP ${response.statusCode}');
+      }
+      final page = (jsonDecode(response.body) as List)
+          .cast<Map<String, dynamic>>();
+      debugPrint('B1e Gruppe $groupId: skip=$skip since=$from -> ${page.length}'); // B1e-TEST
 
-      await _db.saveGroupMessage(
-        senderId: senderId,
-        groupChatId: m["group_chat_id"] as int,
-        message: plaintext,
-        createdAt: createdAt,
-        clientMsgId: m['client_msg_id'] as String?,
-      );
-
-      // Sync-Echo wie bei DMs: eigene Nachricht vom Server -> sent.
-      final clientMsgId = m['client_msg_id'] as String?;
-      if (senderId == _myUserId && clientMsgId != null) {
-        await _db.markMessageStatus(
-          isGroup: true,
-          clientMsgId: clientMsgId,
-          status: MessageStatus.sent,
+      // Phase 1: entschluesseln ohne Transaktion (Sender-Key kann uebers
+      // Netz kommen), siehe _syncDmHistory.
+      final decrypted = <({
+        int senderId,
+        int groupChatId,
+        String plaintext,
+        DateTime createdAt,
+        String? clientMsgId,
+      })>[];
+      for (final m in page) {
+        final createdAt = DateTime.parse(m['created_at'] as String).toUtc();
+        final plaintext = await _decryptGroup(
+          m['message'] as String,
+          groupId,
+          m['key_version'] as int?,
         );
-      }
 
-      if (newestMessageTime == null || createdAt.isAfter(newestMessageTime)) {
-        newestMessageTime = createdAt;
-      }
-    }
+        decrypted.add((
+          senderId: m['sender_id'] as int,
+          groupChatId: m['group_chat_id'] as int,
+          plaintext: plaintext,
+          createdAt: createdAt,
+          clientMsgId: m['client_msg_id'] as String?,
+        ));
 
-    await _db.updateSyncMarker('group:$groupId', newestMessageTime!);
+        if (newestMessageTime == null ||
+            createdAt.isAfter(newestMessageTime)) {
+          newestMessageTime = createdAt;
+        }
+      } // Ende for
+
+      // Phase 2: ganze Seite in EINER Transaktion (1 Stream-Feuer pro Seite).
+      await _db.transaction(() async {
+        for (final d in decrypted) {
+          await _db.saveGroupMessage(
+            senderId: d.senderId,
+            groupChatId: d.groupChatId,
+            message: d.plaintext,
+            createdAt: d.createdAt,
+            clientMsgId: d.clientMsgId,
+          );
+
+          // Sync-Echo wie bei DMs: eigene Nachricht vom Server -> sent.
+          if (d.senderId == _myUserId && d.clientMsgId != null) {
+            await _db.markMessageStatus(
+              isGroup: true,
+              clientMsgId: d.clientMsgId!,
+              status: MessageStatus.sent,
+            );
+          }
+        }
+      });
+
+      // Weniger als eine volle Seite = es gibt nichts Aelteres mehr.
+      if (page.length < _syncPageSize) break;
+      skip += page.length;
+    } // Ende while
+
+    // Nichts Neues -> kein Chat anlegen, Marker bleibt.
+    if (newestMessageTime == null) return;
+    await _ensureGroupOpenChat(groupId);
+    // Marker erst NACH der letzten Seite (wie bei DMs).
+    await _db.updateSyncMarker('group:$groupId', newestMessageTime);
   }
 }
