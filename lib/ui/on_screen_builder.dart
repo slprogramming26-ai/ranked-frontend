@@ -6,9 +6,7 @@ import 'package:flutter/material.dart';
 ///    weg, geht's auf false -> sie pausieren (Akku).
 ///  - `revealed`: einmal reingescrollt -> bleibt true (zum Einblenden).
 ///
-/// Hängt sich an das NÄCHSTE Scrollable über ihm (`Scrollable.maybeOf`) -
-/// im Onboarding also an die SingleChildScrollView der Seite, nicht an den
-/// PageView darüber.
+/// Hängt sich an das NÄCHSTE Scrollable über ihm (`Scrollable.maybeOf`).
 class OnScreenBuilder extends StatefulWidget {
   const OnScreenBuilder({super.key, required this.builder});
 

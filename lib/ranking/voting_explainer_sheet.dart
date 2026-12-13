@@ -6,7 +6,10 @@ import '../ui/app_colors.dart';
 import 'optin_stages.dart' show OptinVotingStage;
 import 'ranking_widgets.dart' show PrimaryButton;
 
-/// Öffnet das Erklär-Sheet fürs Voting (Profil-Ranking).
+/// Öffnet das Erklär-Sheet für den Showcase.
+///
+/// Namen: im UI heißt es "Showcase" (seit 13.12., vorher "Voting"), im Code
+/// und in den l10n-Keys weiter Voting / ProfileRanking.
 Future<void> showVotingExplainerSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -21,7 +24,7 @@ Future<void> showVotingExplainerSheet(BuildContext context) {
   );
 }
 
-/// Das ⓘ neben allem, was "Voting" heißt (Profil-Tab, Schalter beim Posten,
+/// Das ⓘ neben allem, was "Showcase" heißt (Profil-Tab, Schalter beim Posten,
 /// Hinweis im Ranking-Opt-in). Klein, aber mit 32er-Tippfläche.
 class VotingInfoButton extends StatelessWidget {
   const VotingInfoButton({super.key, this.size = 18});
@@ -43,10 +46,10 @@ class VotingInfoButton extends StatelessWidget {
 }
 
 ///   ━━━━
-///   VOTING · 7 TAGE
-///   So funktioniert Voting
-///   [ Voting-Bühne ]
-///   ① Post ins Voting  ② Follower halten  ③ 7 Tage
+///   SHOWCASE · 7 TAGE
+///   So funktioniert der Showcase
+///   [ Showcase-Bühne ]
+///   ① Post in den Showcase  ② Doppeltipp = ♥  ③ 7 Tage
 ///   ┌ Anders als das Ranking ┐
 ///   [ Verstanden ]
 class VotingExplainerSheet extends StatelessWidget {

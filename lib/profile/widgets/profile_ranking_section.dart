@@ -16,7 +16,7 @@ import '../../ui/net_image.dart';
 /// Zum Vergleichen / Meinungen einholen einfach umschalten.
 const _useHoldToFill = true;
 
-/// Sektion "RANKING" im Profil: die Profil-Ranking-Posts von [userId],
+/// Sektion "SHOWCASE" im Profil: die Profil-Ranking-Posts von [userId],
 /// meiste Likes zuerst (Reihenfolge kommt vom Server).
 ///
 /// Verwaltet Laden / Fehler / Nachladen selbst. Neu laden macht das Profil:
@@ -371,8 +371,8 @@ class _RateCardTap extends StatelessWidget {
 
 /// PROTOTYP A4e - Variante "Gedrückt halten" (`_useHoldToFill = true`):
 ///
-///   ( ♥ )  3 Posts warten auf deine Bewertung
-///          Zum Bewerten gedrückt halten
+///   (▯▯)  3 Posts warten auf deine Bewertung
+///          Gedrückt halten zum Öffnen
 ///
 /// In Ruhe dezent (gleicher Grund wie die Ranking-Einträge darunter). Die
 /// Farbe kommt erst durchs Halten: der Gradient steigt als Wasser hoch,
@@ -412,7 +412,9 @@ class _RateCardHold extends StatelessWidget {
                     : AppColors.primary.withValues(alpha: 0.12),
               ),
               child: Icon(
-                Icons.favorite_rounded,
+                // Bewusst kein ♥: Halten öffnet nur, geliked wird per
+                // Doppeltipp im Bewerten-Screen (Tester-Feedback 13.12.).
+                Icons.style_rounded,
                 size: 20,
                 color: onWater ? Colors.white : AppColors.primary,
               ),

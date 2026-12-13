@@ -196,22 +196,20 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
 
 // ─── Abschnitt pro Punkt ─────────────────────────────────────────────────────
 
-/// Ein Abschnitt: Bühne (Animation) + optionale Nummer + Titel + EINE Zeile.
+/// Ein Abschnitt: Bühne (Animation) + Nummer + Titel + EINE Zeile.
 ///
 /// Blendet ein, sobald er ins Bild scrollt; die Bühne läuft nur, solange er
-/// sichtbar ist (siehe [OnScreenBuilder]). Wird auch im Onboarding
-/// (welcome_step.dart) benutzt - dort ohne Nummer.
+/// sichtbar ist (siehe [OnScreenBuilder]).
 class StepSection extends StatelessWidget {
   const StepSection({
     super.key,
-    this.index,
+    required this.index,
     required this.title,
     required this.text,
     required this.stage,
   });
 
-  /// null -> keine "01"-Zeile.
-  final int? index;
+  final int index;
   final String title;
   final String text;
   final Widget Function(bool onScreen) stage;
@@ -233,19 +231,17 @@ class StepSection extends StatelessWidget {
               children: [
                 SizedBox(height: 200, child: stage(onScreen)),
                 const SizedBox(height: 22),
-                if (index != null) ...[
-                  Text(
-                    index.toString().padLeft(2, '0'),
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      color: AppColors.primary,
-                      letterSpacing: 1,
-                    ),
+                Text(
+                  index.toString().padLeft(2, '0'),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                    color: AppColors.primary,
+                    letterSpacing: 1,
                   ),
-                  const SizedBox(height: 4),
-                ],
+                ),
+                const SizedBox(height: 4),
                 Text(
                   title,
                   textAlign: TextAlign.center,

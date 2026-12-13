@@ -376,7 +376,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingWelcomeOptional =>
-      'Ranking and voting are optional. Pulse works perfectly without them.';
+      'Ranking and Showcase are optional. Pulse works perfectly without them.';
+
+  @override
+  String get onboardingExtrasTitle => 'Two optional extras';
 
   @override
   String get onboardingWelcomeRankingLabel => 'RANKING · DAILY';
@@ -386,27 +389,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every day you rate someone you don\'t know.';
 
   @override
-  String get onboardingWelcomeVotingLabel => 'VOTING · 7 DAYS';
+  String get onboardingWelcomeVotingLabel => 'SHOWCASE · 7 DAYS';
 
   @override
   String get onboardingWelcomeVotingIntro => 'Your followers rate your posts.';
-
-  @override
-  String get onboardingWelcomeVotingTitle => 'Your followers vote';
-
-  @override
-  String get onboardingWelcomeVotingText =>
-      'Holding fills the heart – for 7 days per post.';
-
-  @override
-  String get onboardingWelcomeCompareRanking => 'Ranking: you rate others.';
-
-  @override
-  String get onboardingWelcomeCompareVoting =>
-      'Voting: others rate your posts.';
-
-  @override
-  String get onboardingWelcomeScrollHint => 'Scroll down';
 
   @override
   String get onboardingVibeTitle => 'What\'s Your Vibe?';
@@ -711,21 +697,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rankingOptinProfileHint =>
-      'Voting on your posts? You set that up when posting.';
+      'Want to showcase your posts? You set that up when posting.';
 
   @override
   String get votingStageDays => '7 DAYS';
 
   @override
-  String get votingExplainerTitle => 'How voting works';
+  String get votingExplainerTitle => 'How Showcase works';
 
   @override
   String get votingExplainerStep1 =>
-      'When you post, put a post into voting – one per day.';
+      'When you post, add the post to your Showcase – one per day.';
 
   @override
   String get votingExplainerStep2 =>
-      'Your followers press and hold to fill the ♥.';
+      'Your followers rate it: double-tap gives a ♥, flicking it away shows the next post.';
 
   @override
   String get votingExplainerStep3 =>
@@ -736,13 +722,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get votingExplainerDiffText =>
-      'In ranking, you rate a stranger every day. In voting, your followers rate your posts.';
+      'In ranking, you rate a stranger every day. In Showcase, your followers rate your posts.';
 
   @override
   String get votingExplainerOk => 'Got it';
 
   @override
-  String get votingInfoTooltip => 'What is voting?';
+  String get votingInfoTooltip => 'What is Showcase?';
 
   @override
   String get rankingOptinButton => 'ACTIVATE';
@@ -1977,17 +1963,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetButton => 'Change password';
 
   @override
-  String get profileRankingTitle => 'VOTING';
+  String get profileRankingTitle => 'SHOWCASE';
 
   @override
   String get profileRankingEmptyOwn =>
-      'Put a post up for voting when you create it – your followers can then rate it for 7 days.';
+      'Add a post to your Showcase when you create it – your followers can then rate it for 7 days.';
 
   @override
-  String get profileRankingEmptyForeign => 'No posts up for voting yet.';
+  String get profileRankingEmptyForeign => 'No posts in the Showcase yet.';
 
   @override
-  String get profileRankingError => 'Couldn\'t load voting.';
+  String get profileRankingError => 'Couldn\'t load Showcase.';
 
   @override
   String get profileRankingRetry => 'Try again';
@@ -2016,7 +2002,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get profileRankingHoldHint => 'Press and hold to rate';
+  String get profileRankingHoldHint => 'Press and hold to open';
 
   @override
   String get profileRankingRateButton => 'Rate';
@@ -2048,7 +2034,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Rating not sent – the post will come up again at the end.';
 
   @override
-  String get createPostRankingTitle => 'Put up for voting';
+  String get createPostRankingTitle => 'Add to Showcase';
 
   @override
   String get createPostRankingInfo =>
@@ -2066,15 +2052,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get createPostRankingOk => 'Your post is now up for voting 🎉';
+  String get createPostRankingOk => 'Your post is now in your Showcase 🎉';
 
   @override
   String get createPostRankingSlotTaken =>
-      'Post is live – but you already have a post up for voting today.';
+      'Post is live – but you already added a post to your Showcase today.';
 
   @override
   String get createPostRankingFailed =>
-      'Post is live – putting it up for voting didn\'t work.';
+      'Post is live – adding it to your Showcase didn\'t work.';
 
   @override
   String get rankingRevealTap => 'Tap to reveal';

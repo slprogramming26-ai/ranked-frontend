@@ -501,45 +501,29 @@
   "@onboardingWelcomeSubtitle": {
     "description": "Untertitel auf Welcome-Seite"
   },
-  "onboardingWelcomeOptional": "Ranking und Voting sind freiwillig. Pulse funktioniert auch komplett ohne.",
+  "onboardingWelcomeOptional": "Ranking und Showcase sind freiwillig. Pulse funktioniert auch komplett ohne.",
   "@onboardingWelcomeOptional": {
-    "description": "Welcome-Seite: Hinweis unter der Feed-Bühne, dass Ranking/Voting optional sind"
+    "description": "Welcome-Seite: Hinweis unter der Feed-Bühne, dass Ranking/Showcase optional sind"
+  },
+  "onboardingExtrasTitle": "Zwei freiwillige Extras",
+  "@onboardingExtrasTitle": {
+    "description": "Onboarding Seite 2: Titel über Ranking + Showcase"
   },
   "onboardingWelcomeRankingLabel": "RANKING · TÄGLICH",
   "@onboardingWelcomeRankingLabel": {
-    "description": "Welcome-Seite: Pille über dem Ranking-Block"
+    "description": "Onboarding Seite 2: Pille über dem Ranking-Block"
   },
   "onboardingWelcomeRankingIntro": "Du bewertest jeden Tag eine fremde Person.",
   "@onboardingWelcomeRankingIntro": {
-    "description": "Welcome-Seite: eine Zeile unter der Ranking-Pille"
+    "description": "Onboarding Seite 2: eine Zeile unter der Ranking-Pille"
   },
-  "onboardingWelcomeVotingLabel": "VOTING · 7 TAGE",
+  "onboardingWelcomeVotingLabel": "SHOWCASE · 7 TAGE",
   "@onboardingWelcomeVotingLabel": {
-    "description": "Welcome-Seite: Pille über dem Voting-Block"
+    "description": "Onboarding Seite 2: Pille über dem Showcase-Block"
   },
   "onboardingWelcomeVotingIntro": "Deine Follower bewerten deine Posts.",
   "@onboardingWelcomeVotingIntro": {
-    "description": "Welcome-Seite: eine Zeile unter der Voting-Pille"
-  },
-  "onboardingWelcomeVotingTitle": "Deine Follower voten",
-  "@onboardingWelcomeVotingTitle": {
-    "description": "Welcome-Seite: Titel unter der Voting-Bühne"
-  },
-  "onboardingWelcomeVotingText": "Gedrückt halten füllt das Herz – jeder Post 7 Tage lang.",
-  "@onboardingWelcomeVotingText": {
-    "description": "Welcome-Seite: Zeile unter der Voting-Bühne"
-  },
-  "onboardingWelcomeCompareRanking": "Ranking: Du bewertest andere.",
-  "@onboardingWelcomeCompareRanking": {
-    "description": "Welcome-Seite: Abgrenzungs-Karte unten, Zeile Ranking"
-  },
-  "onboardingWelcomeCompareVoting": "Voting: Andere bewerten deine Posts.",
-  "@onboardingWelcomeCompareVoting": {
-    "description": "Welcome-Seite: Abgrenzungs-Karte unten, Zeile Voting"
-  },
-  "onboardingWelcomeScrollHint": "Nach unten scrollen",
-  "@onboardingWelcomeScrollHint": {
-    "description": "Welcome-Seite: Screenreader-Label für den wippenden Pfeil"
+    "description": "Onboarding Seite 2: eine Zeile unter der Showcase-Pille"
   },
   "onboardingVibeTitle": "Was ist dein Vibe?",
   "@onboardingVibeTitle": {
@@ -932,23 +916,23 @@
   "@rankingOptinStep3Text": {
     "description": "Ranking Opt-In, Schritt 3 (Text)"
   },
-  "rankingOptinProfileHint": "Voting für deine Posts? Das stellst du beim Posten ein.",
+  "rankingOptinProfileHint": "Showcase für deine Posts? Das stellst du beim Posten ein.",
   "@rankingOptinProfileHint": {
     "description": "Ranking Opt-In: dezenter Hinweis unter dem Button, grenzt Tagesranking vom Profil-Ranking ab"
   },
   "votingStageDays": "7 TAGE",
   "@votingStageDays": {
-    "description": "Chip auf dem Mini-Post in der Voting-Animation: so lange läuft ein Voting"
+    "description": "Chip auf dem Mini-Post in der Showcase-Animation: so lange läuft ein Showcase"
   },
-  "votingExplainerTitle": "So funktioniert Voting",
+  "votingExplainerTitle": "So funktioniert der Showcase",
   "@votingExplainerTitle": {
     "description": "VotingExplainerSheet: Titel"
   },
-  "votingExplainerStep1": "Stell beim Posten einen Post ins Voting – einen pro Tag.",
+  "votingExplainerStep1": "Stell beim Posten einen Post in deinen Showcase – einen pro Tag.",
   "@votingExplainerStep1": {
     "description": "VotingExplainerSheet: Zeile 1 (wie kommt ein Post rein)"
   },
-  "votingExplainerStep2": "Deine Follower halten gedrückt und füllen damit das ♥.",
+  "votingExplainerStep2": "Deine Follower bewerten ihn: Doppeltipp gibt ein ♥, Wegwerfen zeigt den nächsten Post.",
   "@votingExplainerStep2": {
     "description": "VotingExplainerSheet: Zeile 2 (wie wird bewertet)"
   },
@@ -960,7 +944,7 @@
   "@votingExplainerDiffTitle": {
     "description": "VotingExplainerSheet: Überschrift der Abgrenzungs-Box"
   },
-  "votingExplainerDiffText": "Beim Ranking bewertest du jeden Tag eine fremde Person. Beim Voting bewerten deine Follower deine Posts.",
+  "votingExplainerDiffText": "Beim Ranking bewertest du jeden Tag eine fremde Person. Im Showcase bewerten deine Follower deine Posts.",
   "@votingExplainerDiffText": {
     "description": "VotingExplainerSheet: Text der Abgrenzungs-Box"
   },
@@ -968,9 +952,9 @@
   "@votingExplainerOk": {
     "description": "VotingExplainerSheet: Button zum Schließen"
   },
-  "votingInfoTooltip": "Was ist Voting?",
+  "votingInfoTooltip": "Was ist der Showcase?",
   "@votingInfoTooltip": {
-    "description": "Tooltip/Screenreader für das ⓘ neben Voting"
+    "description": "Tooltip/Screenreader für das ⓘ neben Showcase"
   },
   "rankingOptinButton": "AKTIVIEREN",
   "@rankingOptinButton": {
@@ -2558,19 +2542,19 @@
   "@resetButton": {
     "description": "Passwort vergessen, Phase 2: Button"
   },
-  "profileRankingTitle": "VOTING",
+  "profileRankingTitle": "SHOWCASE",
   "@profileRankingTitle": {
     "description": "Profil: Überschrift der Profil-Ranking-Sektion"
   },
-  "profileRankingEmptyOwn": "Stell beim Posten einen Post ins Voting – deine Follower können ihn dann 7 Tage lang bewerten.",
+  "profileRankingEmptyOwn": "Stell beim Posten einen Post in deinen Showcase – deine Follower können ihn dann 7 Tage lang bewerten.",
   "@profileRankingEmptyOwn": {
     "description": "Profil-Ranking: leer, eigenes Profil"
   },
-  "profileRankingEmptyForeign": "Noch keine Posts im Voting.",
+  "profileRankingEmptyForeign": "Noch keine Posts im Showcase.",
   "@profileRankingEmptyForeign": {
     "description": "Profil-Ranking: leer, fremdes Profil"
   },
-  "profileRankingError": "Voting konnte nicht geladen werden.",
+  "profileRankingError": "Showcase konnte nicht geladen werden.",
   "@profileRankingError": {
     "description": "Profil-Ranking: Ladefehler"
   },
@@ -2603,7 +2587,7 @@
       }
     }
   },
-  "profileRankingHoldHint": "Zum Bewerten gedrückt halten",
+  "profileRankingHoldHint": "Gedrückt halten zum Öffnen",
   "@profileRankingHoldHint": {
     "description": "PROTOTYP A4e: Untertitel der Bewerten-Karte im Profil (Wasserpegel)"
   },
@@ -2643,7 +2627,7 @@
   "@profileRateFailed": {
     "description": "Bewerten-Screen: Snackbar, wenn ratePost fehlschlägt (Post wird hinten wieder angehängt)"
   },
-  "createPostRankingTitle": "Ins Voting stellen",
+  "createPostRankingTitle": "In den Showcase stellen",
   "@createPostRankingTitle": {
     "description": "Create-Post: Schalter, um den Post ins Profil-Ranking zu stellen"
   },
@@ -2660,15 +2644,15 @@
       }
     }
   },
-  "createPostRankingOk": "Dein Post ist jetzt im Voting 🎉",
+  "createPostRankingOk": "Dein Post ist jetzt im Showcase 🎉",
   "@createPostRankingOk": {
     "description": "Create-Post: Snackbar nach dem Posten, Post wurde ins Profil-Ranking gestellt"
   },
-  "createPostRankingSlotTaken": "Post ist online – heute ist aber schon ein Post im Voting.",
+  "createPostRankingSlotTaken": "Post ist online – du hast heute aber schon einen Post in den Showcase gestellt.",
   "@createPostRankingSlotTaken": {
     "description": "Create-Post: Snackbar, Post erstellt, aber Tagesplatz war schon weg (409, z. B. anderes Gerät)"
   },
-  "createPostRankingFailed": "Post ist online – ins Voting stellen hat nicht geklappt.",
+  "createPostRankingFailed": "Post ist online – in den Showcase stellen hat nicht geklappt.",
   "@createPostRankingFailed": {
     "description": "Create-Post: Snackbar, Post erstellt, aber enterRanking fehlgeschlagen (Netz/Server)"
   },

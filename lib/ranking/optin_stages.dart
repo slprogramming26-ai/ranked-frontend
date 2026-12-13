@@ -1,5 +1,5 @@
 // Mini-Animationen für die Bühnen im Ranking-Opt-in (ranking_optin.dart)
-// und im Onboarding (welcome_step.dart).
+// und im Onboarding (welcome_step.dart, extras_step.dart).
 //
 // Jede Bühne bekommt `onScreen` vom Abschnitt: nur wenn true, läuft sie.
 // Scrollt man weg, pausiert sie -> kein Dauer-Ticker im Hintergrund.
@@ -1067,20 +1067,22 @@ class _MiniFeedCard extends StatelessWidget {
   }
 }
 
-// ─── Voting ──────────────────────────────────────────────────────────────────
+// ─── Showcase (im Code: Voting) ──────────────────────────────────────────────
 
-/// Deine Follower voten deinen Post: links drei Follower, rechts dein Post
-/// mit "7 Tage"-Chip und ♥-Zähler. Nacheinander HÄLT jeder Follower seine
-/// Pille (Wasser steigt wie beim echten Voting, siehe lib/ui/hold_to_fill.dart),
-/// ist sie voll, fliegt ein ♥ im Bogen zum Post und der Zähler hüpft.
+/// Deine Follower bewerten deinen Post: links drei Follower, rechts dein Post
+/// mit "7 Tage"-Chip und ♥-Zähler. Nacheinander ist jeder Follower dran:
+/// ein Finger tippt DOPPELT auf den Post, ein großes ♥ ploppt auf, der Zähler
+/// hüpft. Genau die Geste aus dem echten Bewerten-Screen
+/// (profile_rate_screen.dart) - ändert sich die dort, hier mitziehen!
 ///
-/// Zeichen bewusst getrennt: ♥ + Wasser = Voting. Keine Stempel/Punkte.
+/// Zeichen bewusst getrennt: ♥ = Showcase. Keine Stempel/Punkte.
 ///
-/// Eine Runde (_c 0 -> 1), Follower i hat sein Zeitfenster ab s = 0.08 + i*0.26:
-///   s .. s+0.13   Halten: Wasser steigt in seiner Pille (Finger sichtbar)
-///   s+0.13..+0.23 ♥ fliegt zum Post
-///   s+0.23        Ankunft: Zähler +1, Pille hüpft
-///   0.00-0.05     Einblenden, 0.92-1.00 Ausblenden -> nahtlose Schleife
+/// Eine Runde (_c 0 -> 1), Follower i hat sein Zeitfenster ab s = 0.06 + i*0.28:
+///   s .. s+0.16        Follower hervorgehoben, Finger sichtbar
+///   s+0.05, s+0.09     die zwei Tipps (Finger drückt, Ring breitet sich aus)
+///   s+0.11 .. s+0.25   ♥ ploppt auf und verblasst
+///   s+0.14             Zähler +1 (hüpft), Follower bekommt sein ♥-Abzeichen
+///   0.00-0.05          Einblenden, 0.94-1.00 Ausblenden -> nahtlose Schleife
 class OptinVotingStage extends _LoopStage {
   const OptinVotingStage({super.key, required super.onScreen});
 
@@ -1090,23 +1092,21 @@ class OptinVotingStage extends _LoopStage {
 
 class _OptinVotingStageState extends _LoopStageState<OptinVotingStage> {
   @override
-  Duration get roundDuration => const Duration(milliseconds: 4400);
+  Duration get roundDuration => const Duration(milliseconds: 5400);
 
-  // Feste Bühnengröße -> Flugbahn in festen Koordinaten.
-  static const _w = 250.0;
+  // Feste Bühnengröße -> Finger und ♥ in festen Koordinaten.
+  static const _w = 200.0;
   static const _h = 170.0;
-  static const _rowTop = 14.0; // y der ersten Follower-Zeile
-  static const _rowStep = 52.0; // Abstand der Zeilen
-  static const _pillLeft = 38.0; // x der Halte-Pille
-  static const _pillW = 40.0;
-  static const _pillH = 28.0;
+  static const _avatar = 34.0;
+  static const _rowTop = 16.0; // y des ersten Followers
+  static const _rowStep = 52.0; // Abstand der Follower
   static const _postW = 124.0;
   static const _likesBase = 9;
 
-  static double _slot(int i) => 0.08 + i * 0.26;
+  /// Hier tippt der Finger (Mitte des Posts) - dort ploppt auch das ♥ auf.
+  static const _tapAt = Offset(_w - _postW / 2, _h / 2);
 
-  /// Mittelpunkt der ♥-Pille unten rechts im Post (Ziel der Flugbahn).
-  static const _target = Offset(_w - 10 - 24, _h - 10 - 12);
+  static double _slot(int i) => 0.06 + i * 0.28;
 
   @override
   Widget build(BuildContext context) {
@@ -1117,16 +1117,16 @@ class _OptinVotingStageState extends _LoopStageState<OptinVotingStage> {
           final t = _c.value;
           final fade = math.min(
             _interval(t, 0.0, 0.05),
-            1 - _interval(t, 0.92, 1.0),
+            1 - _interval(t, 0.94, 1.0),
           );
 
-          // Wie viele ♥ sind schon angekommen? -> Zählerstand.
-          var arrived = 0;
+          // Wie viele Follower haben schon ein ♥ gegeben? -> Zählerstand.
+          var liked = 0;
           var hop = 0.0;
           for (var i = 0; i < 3; i++) {
             final s = _slot(i);
-            if (t >= s + 0.23) arrived++;
-            hop = math.max(hop, _pulse(t, s + 0.23, s + 0.31));
+            if (t >= s + 0.14) liked++;
+            hop = math.max(hop, _pulse(t, s + 0.14, s + 0.21));
           }
 
           return Opacity(
@@ -1138,7 +1138,7 @@ class _OptinVotingStageState extends _LoopStageState<OptinVotingStage> {
                 clipBehavior: Clip.none,
                 children: [
                   // ── Dein Post ────────────────────────────────────────
-                  Positioned(
+                  const Positioned(
                     right: 0,
                     top: 0,
                     child: _MiniPost(width: _postW, height: _h, variant: 0),
@@ -1149,15 +1149,15 @@ class _OptinVotingStageState extends _LoopStageState<OptinVotingStage> {
                     bottom: 10,
                     child: Transform.scale(
                       scale: 1 + 0.3 * hop,
-                      child: _HeartCount(count: _likesBase + arrived),
+                      child: _HeartCount(count: _likesBase + liked),
                     ),
                   ),
 
-                  // ── Follower + Halte-Pillen ──────────────────────────
-                  for (var i = 0; i < 3; i++) ..._follower(i, t),
+                  // ── Follower ─────────────────────────────────────────
+                  for (var i = 0; i < 3; i++) _follower(i, t),
 
-                  // ── Fliegende Herzen (oben drauf) ────────────────────
-                  for (var i = 0; i < 3; i++) _flyingHeart(i, t),
+                  // ── Doppeltipp + ♥ (oben drauf) ──────────────────────
+                  for (var i = 0; i < 3; i++) ..._doubleTap(i, t),
                 ],
               ),
             ),
@@ -1167,183 +1167,163 @@ class _OptinVotingStageState extends _LoopStageState<OptinVotingStage> {
     );
   }
 
-  List<Widget> _follower(int i, double t) {
+  /// Avatar links. Wer gerade dran ist, wird größer und bekommt einen Ring;
+  /// wer schon ein ♥ gegeben hat, behält ein kleines ♥-Abzeichen.
+  Widget _follower(int i, double t) {
     final s = _slot(i);
-    final y = _rowTop + i * _rowStep;
-    final level = Curves.easeInOut.transform(_interval(t, s, s + 0.13));
-    // Finger nur während des Haltens sichtbar.
-    final holding = t >= s && t < s + 0.15;
-
-    return [
-      Positioned(
-        left: 0,
-        top: y,
-        child: Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.surface, width: 2),
-            gradient: LinearGradient(
-              colors: _photoColors(i + 1),
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-        ),
-      ),
-      Positioned(
-        left: _pillLeft,
-        top: y,
-        child: _HoldPill(
-          width: _pillW,
-          height: _pillH,
-          level: level,
-          // Welle wandert, solange das Wasser steigt.
-          phase: t * 8,
-        ),
-      ),
-      if (holding)
-        Positioned(
-          left: _pillLeft + _pillW - 12,
-          top: y + _pillH - 10,
-          child: Icon(
-            Icons.touch_app_rounded,
-            size: 20,
-            color: AppColors.onSurface.withValues(alpha: 0.75),
-          ),
-        ),
-    ];
-  }
-
-  Widget _flyingHeart(int i, double t) {
-    final s = _slot(i);
-    final p = _interval(t, s + 0.13, s + 0.23);
-    if (p <= 0 || p >= 1) return const SizedBox.shrink();
-
-    final from = Offset(
-      _pillLeft + _pillW / 2,
-      _rowTop + i * _rowStep + _pillH / 2,
+    final active = math.min(
+      _interval(t, s, s + 0.03),
+      1 - _interval(t, s + 0.18, s + 0.23),
     );
-    final e = Curves.easeInOut.transform(p);
-    // Gerade Linie + Bogen nach oben (sin) -> wirkt "geworfen".
-    final pos = Offset.lerp(from, _target, e)! -
-        Offset(0, math.sin(math.pi * e) * 34);
-    final size = 14 + 6 * math.sin(math.pi * e);
+    final badge = Curves.easeOutBack.transform(
+      _interval(t, s + 0.14, s + 0.19),
+    );
 
     return Positioned(
-      left: pos.dx - size / 2,
-      top: pos.dy - size / 2,
-      child: Icon(Icons.favorite_rounded, size: size, color: AppColors.primary),
-    );
-  }
-}
-
-/// Die kleine Halte-Pille: leer = Umriss-♥ auf grauem Grund, beim Halten
-/// steigt Wasser (Ranked-Verlauf, Wellenkante) und das ♥ wird weiß.
-/// Gleiches Prinzip wie HoldToFill: Inhalt einmal normal, einmal "unter
-/// Wasser" gebaut und per Clip übereinandergelegt.
-class _HoldPill extends StatelessWidget {
-  const _HoldPill({
-    required this.width,
-    required this.height,
-    required this.level,
-    required this.phase,
-  });
-
-  final double width;
-  final double height;
-  final double level; // 0 = leer, 1 = voll
-  final double phase;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(height / 2);
-
-    return ClipRRect(
-      borderRadius: radius,
-      child: SizedBox(
-        width: width,
-        height: height,
+      left: 4,
+      top: _rowTop + i * _rowStep,
+      child: Transform.scale(
+        scale: 1 + 0.15 * active,
         child: Stack(
-          fit: StackFit.expand,
+          clipBehavior: Clip.none,
           children: [
-            ColoredBox(
-              color: AppColors.surfaceContainerHigh,
-              child: Icon(
-                Icons.favorite_border_rounded,
-                size: 15,
-                color: AppColors.onSurfaceVariant,
+            Container(
+              width: _avatar,
+              height: _avatar,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Color.lerp(
+                    AppColors.surface,
+                    AppColors.primary,
+                    active,
+                  )!,
+                  width: 2,
+                ),
+                gradient: LinearGradient(
+                  colors: _photoColors(i + 1),
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: const Icon(
+                Icons.person_rounded,
+                size: 18,
+                color: Colors.white,
               ),
             ),
-            if (level > 0)
-              ClipPath(
-                clipper: _MiniWaveClipper(
-                  level: level,
-                  phase: phase,
-                  // Welle nur unterwegs, leer/voll = glatte Kante.
-                  amplitude: 2.5 * math.sin(math.pi * level),
-                ),
-                child: DecoratedBox(
+            Positioned(
+              right: -5,
+              bottom: -4,
+              child: Transform.scale(
+                scale: badge,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [AppColors.primary, AppColors.primaryContainer],
-                      begin: Alignment.bottomLeft,
-                      end: Alignment.topRight,
-                    ),
+                    color: AppColors.surface,
+                    shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.favorite_rounded,
-                    size: 15,
-                    color: Colors.white,
+                    size: 11,
+                    color: AppColors.primary,
                   ),
                 ),
               ),
+            ),
           ],
         ),
       ),
     );
   }
-}
 
-/// Wasser bis [level] mit Sinus-Kante (wie _WaveClipper in hold_to_fill.dart).
-class _MiniWaveClipper extends CustomClipper<Path> {
-  _MiniWaveClipper({
-    required this.level,
-    required this.phase,
-    required this.amplitude,
-  });
+  List<Widget> _doubleTap(int i, double t) {
+    final s = _slot(i);
+    // Außerhalb des eigenen Zeitfensters gibt es nichts zu zeichnen.
+    if (t < s || t > s + 0.25) return const [];
 
-  final double level;
-  final double phase;
-  final double amplitude;
+    final finger = math.min(
+      _interval(t, s, s + 0.03),
+      1 - _interval(t, s + 0.13, s + 0.16),
+    );
+    final press = math.max(
+      _pulse(t, s + 0.035, s + 0.065),
+      _pulse(t, s + 0.075, s + 0.105),
+    );
+    // ♥: ploppt auf (easeOutBack = kurz zu groß), bleibt, verblasst.
+    final pop = Curves.easeOutBack.transform(
+      _interval(t, s + 0.11, s + 0.16),
+    );
+    final heartFade = 1 - _interval(t, s + 0.20, s + 0.25);
 
-  @override
-  Path getClip(Size size) {
-    final top = size.height * (1 - level);
-    double y(double x) =>
-        top +
-        math.sin((x / size.width) * 2 * math.pi + phase * 2 * math.pi) *
-            amplitude;
-
-    final path = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, y(0));
-    for (double x = 0; x <= size.width; x += 2) {
-      path.lineTo(x, y(x));
-    }
-    return path
-      ..lineTo(size.width, y(size.width))
-      ..lineTo(size.width, size.height)
-      ..close();
+    return [
+      _ring(_interval(t, s + 0.05, s + 0.09)),
+      _ring(_interval(t, s + 0.09, s + 0.13)),
+      _centered(
+        size: 56,
+        child: Opacity(
+          opacity: heartFade,
+          child: Transform.scale(
+            scale: pop,
+            child: const Icon(
+              Icons.favorite_rounded,
+              size: 56,
+              color: Colors.white,
+              shadows: [Shadow(color: Colors.black26, blurRadius: 12)],
+            ),
+          ),
+        ),
+      ),
+      // Die Fingerspitze sitzt im Icon oben links der Mitte -> nach rechts
+      // unten versetzen, damit die Spitze auf _tapAt zeigt.
+      Positioned(
+        left: _tapAt.dx - 16,
+        top: _tapAt.dy - 8,
+        child: Opacity(
+          opacity: finger,
+          child: Transform.scale(
+            scale: 1 - 0.2 * press,
+            alignment: const Alignment(-0.2, -0.6),
+            child: const Icon(
+              Icons.touch_app_rounded,
+              size: 34,
+              color: Colors.white,
+              shadows: [Shadow(color: Colors.black38, blurRadius: 8)],
+            ),
+          ),
+        ),
+      ),
+    ];
   }
 
-  @override
-  bool shouldReclip(_MiniWaveClipper old) =>
-      old.level != level || old.phase != phase || old.amplitude != amplitude;
+  /// Ring, der sich bei einem Tipp ausbreitet und dabei verblasst.
+  Widget _ring(double p) {
+    if (p <= 0 || p >= 1) return const SizedBox.shrink();
+    return _centered(
+      size: 14 + 34 * p,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.9 * (1 - p)),
+            width: 2,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Quadrat mit Kantenlänge [size], mittig auf [_tapAt].
+  Widget _centered({required double size, required Widget child}) => Positioned(
+    left: _tapAt.dx - size / 2,
+    top: _tapAt.dy - size / 2,
+    width: size,
+    height: size,
+    child: child,
+  );
 }
 
-/// "⏱ 7 TAGE" oben auf dem Post: so lange läuft das Voting.
+/// "⏱ 7 TAGE" oben auf dem Post: so lange kann bewertet werden.
 class _DaysChip extends StatelessWidget {
   const _DaysChip();
 

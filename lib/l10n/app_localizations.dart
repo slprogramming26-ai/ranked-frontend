@@ -752,65 +752,41 @@ abstract class AppLocalizations {
   /// **'Posts, Stories und Chats mit deinen Leuten – so wie du es kennst.'**
   String get onboardingWelcomeSubtitle;
 
-  /// Welcome-Seite: Hinweis unter der Feed-Bühne, dass Ranking/Voting optional sind
+  /// Welcome-Seite: Hinweis unter der Feed-Bühne, dass Ranking/Showcase optional sind
   ///
   /// In de, this message translates to:
-  /// **'Ranking und Voting sind freiwillig. Pulse funktioniert auch komplett ohne.'**
+  /// **'Ranking und Showcase sind freiwillig. Pulse funktioniert auch komplett ohne.'**
   String get onboardingWelcomeOptional;
 
-  /// Welcome-Seite: Pille über dem Ranking-Block
+  /// Onboarding Seite 2: Titel über Ranking + Showcase
+  ///
+  /// In de, this message translates to:
+  /// **'Zwei freiwillige Extras'**
+  String get onboardingExtrasTitle;
+
+  /// Onboarding Seite 2: Pille über dem Ranking-Block
   ///
   /// In de, this message translates to:
   /// **'RANKING · TÄGLICH'**
   String get onboardingWelcomeRankingLabel;
 
-  /// Welcome-Seite: eine Zeile unter der Ranking-Pille
+  /// Onboarding Seite 2: eine Zeile unter der Ranking-Pille
   ///
   /// In de, this message translates to:
   /// **'Du bewertest jeden Tag eine fremde Person.'**
   String get onboardingWelcomeRankingIntro;
 
-  /// Welcome-Seite: Pille über dem Voting-Block
+  /// Onboarding Seite 2: Pille über dem Showcase-Block
   ///
   /// In de, this message translates to:
-  /// **'VOTING · 7 TAGE'**
+  /// **'SHOWCASE · 7 TAGE'**
   String get onboardingWelcomeVotingLabel;
 
-  /// Welcome-Seite: eine Zeile unter der Voting-Pille
+  /// Onboarding Seite 2: eine Zeile unter der Showcase-Pille
   ///
   /// In de, this message translates to:
   /// **'Deine Follower bewerten deine Posts.'**
   String get onboardingWelcomeVotingIntro;
-
-  /// Welcome-Seite: Titel unter der Voting-Bühne
-  ///
-  /// In de, this message translates to:
-  /// **'Deine Follower voten'**
-  String get onboardingWelcomeVotingTitle;
-
-  /// Welcome-Seite: Zeile unter der Voting-Bühne
-  ///
-  /// In de, this message translates to:
-  /// **'Gedrückt halten füllt das Herz – jeder Post 7 Tage lang.'**
-  String get onboardingWelcomeVotingText;
-
-  /// Welcome-Seite: Abgrenzungs-Karte unten, Zeile Ranking
-  ///
-  /// In de, this message translates to:
-  /// **'Ranking: Du bewertest andere.'**
-  String get onboardingWelcomeCompareRanking;
-
-  /// Welcome-Seite: Abgrenzungs-Karte unten, Zeile Voting
-  ///
-  /// In de, this message translates to:
-  /// **'Voting: Andere bewerten deine Posts.'**
-  String get onboardingWelcomeCompareVoting;
-
-  /// Welcome-Seite: Screenreader-Label für den wippenden Pfeil
-  ///
-  /// In de, this message translates to:
-  /// **'Nach unten scrollen'**
-  String get onboardingWelcomeScrollHint;
 
   /// Titel auf Vibe-Seite (Schritt 2)
   ///
@@ -1373,10 +1349,10 @@ abstract class AppLocalizations {
   /// Ranking Opt-In: dezenter Hinweis unter dem Button, grenzt Tagesranking vom Profil-Ranking ab
   ///
   /// In de, this message translates to:
-  /// **'Voting für deine Posts? Das stellst du beim Posten ein.'**
+  /// **'Showcase für deine Posts? Das stellst du beim Posten ein.'**
   String get rankingOptinProfileHint;
 
-  /// Chip auf dem Mini-Post in der Voting-Animation: so lange läuft ein Voting
+  /// Chip auf dem Mini-Post in der Showcase-Animation: so lange läuft ein Showcase
   ///
   /// In de, this message translates to:
   /// **'7 TAGE'**
@@ -1385,19 +1361,19 @@ abstract class AppLocalizations {
   /// VotingExplainerSheet: Titel
   ///
   /// In de, this message translates to:
-  /// **'So funktioniert Voting'**
+  /// **'So funktioniert der Showcase'**
   String get votingExplainerTitle;
 
   /// VotingExplainerSheet: Zeile 1 (wie kommt ein Post rein)
   ///
   /// In de, this message translates to:
-  /// **'Stell beim Posten einen Post ins Voting – einen pro Tag.'**
+  /// **'Stell beim Posten einen Post in deinen Showcase – einen pro Tag.'**
   String get votingExplainerStep1;
 
   /// VotingExplainerSheet: Zeile 2 (wie wird bewertet)
   ///
   /// In de, this message translates to:
-  /// **'Deine Follower halten gedrückt und füllen damit das ♥.'**
+  /// **'Deine Follower bewerten ihn: Doppeltipp gibt ein ♥, Wegwerfen zeigt den nächsten Post.'**
   String get votingExplainerStep2;
 
   /// VotingExplainerSheet: Zeile 3 (wie lange)
@@ -1415,7 +1391,7 @@ abstract class AppLocalizations {
   /// VotingExplainerSheet: Text der Abgrenzungs-Box
   ///
   /// In de, this message translates to:
-  /// **'Beim Ranking bewertest du jeden Tag eine fremde Person. Beim Voting bewerten deine Follower deine Posts.'**
+  /// **'Beim Ranking bewertest du jeden Tag eine fremde Person. Im Showcase bewerten deine Follower deine Posts.'**
   String get votingExplainerDiffText;
 
   /// VotingExplainerSheet: Button zum Schließen
@@ -1424,10 +1400,10 @@ abstract class AppLocalizations {
   /// **'Verstanden'**
   String get votingExplainerOk;
 
-  /// Tooltip/Screenreader für das ⓘ neben Voting
+  /// Tooltip/Screenreader für das ⓘ neben Showcase
   ///
   /// In de, this message translates to:
-  /// **'Was ist Voting?'**
+  /// **'Was ist der Showcase?'**
   String get votingInfoTooltip;
 
   /// Button zum Aktivieren des Rankings
@@ -3491,25 +3467,25 @@ abstract class AppLocalizations {
   /// Profil: Überschrift der Profil-Ranking-Sektion
   ///
   /// In de, this message translates to:
-  /// **'VOTING'**
+  /// **'SHOWCASE'**
   String get profileRankingTitle;
 
   /// Profil-Ranking: leer, eigenes Profil
   ///
   /// In de, this message translates to:
-  /// **'Stell beim Posten einen Post ins Voting – deine Follower können ihn dann 7 Tage lang bewerten.'**
+  /// **'Stell beim Posten einen Post in deinen Showcase – deine Follower können ihn dann 7 Tage lang bewerten.'**
   String get profileRankingEmptyOwn;
 
   /// Profil-Ranking: leer, fremdes Profil
   ///
   /// In de, this message translates to:
-  /// **'Noch keine Posts im Voting.'**
+  /// **'Noch keine Posts im Showcase.'**
   String get profileRankingEmptyForeign;
 
   /// Profil-Ranking: Ladefehler
   ///
   /// In de, this message translates to:
-  /// **'Voting konnte nicht geladen werden.'**
+  /// **'Showcase konnte nicht geladen werden.'**
   String get profileRankingError;
 
   /// Profil-Ranking: Retry-Button nach Ladefehler
@@ -3551,7 +3527,7 @@ abstract class AppLocalizations {
   /// PROTOTYP A4e: Untertitel der Bewerten-Karte im Profil (Wasserpegel)
   ///
   /// In de, this message translates to:
-  /// **'Zum Bewerten gedrückt halten'**
+  /// **'Gedrückt halten zum Öffnen'**
   String get profileRankingHoldHint;
 
   /// Profil-Ranking: Button auf der Karte, öffnet den Bewerten-Screen
@@ -3611,7 +3587,7 @@ abstract class AppLocalizations {
   /// Create-Post: Schalter, um den Post ins Profil-Ranking zu stellen
   ///
   /// In de, this message translates to:
-  /// **'Ins Voting stellen'**
+  /// **'In den Showcase stellen'**
   String get createPostRankingTitle;
 
   /// Create-Post: Untertitel des Ranking-Schalters, wenn der Tagesplatz frei ist
@@ -3629,19 +3605,19 @@ abstract class AppLocalizations {
   /// Create-Post: Snackbar nach dem Posten, Post wurde ins Profil-Ranking gestellt
   ///
   /// In de, this message translates to:
-  /// **'Dein Post ist jetzt im Voting 🎉'**
+  /// **'Dein Post ist jetzt im Showcase 🎉'**
   String get createPostRankingOk;
 
   /// Create-Post: Snackbar, Post erstellt, aber Tagesplatz war schon weg (409, z. B. anderes Gerät)
   ///
   /// In de, this message translates to:
-  /// **'Post ist online – heute ist aber schon ein Post im Voting.'**
+  /// **'Post ist online – du hast heute aber schon einen Post in den Showcase gestellt.'**
   String get createPostRankingSlotTaken;
 
   /// Create-Post: Snackbar, Post erstellt, aber enterRanking fehlgeschlagen (Netz/Server)
   ///
   /// In de, this message translates to:
-  /// **'Post ist online – ins Voting stellen hat nicht geklappt.'**
+  /// **'Post ist online – in den Showcase stellen hat nicht geklappt.'**
   String get createPostRankingFailed;
 
   /// Tagesranking: Hinweis auf der verdeckten Target-Karte (Tippen, nicht Halten)

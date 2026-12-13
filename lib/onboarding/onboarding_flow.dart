@@ -17,6 +17,7 @@ import '../auth/verify_email_screen.dart';
 import 'steps/about_me_step.dart';
 import 'steps/age_step.dart';
 import 'steps/credentials_step.dart';
+import 'steps/extras_step.dart';
 import 'steps/vibe_step.dart';
 import 'steps/welcome_step.dart';
 import '../profile/vibes.dart';
@@ -50,11 +51,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
   String? _credentialsError;
   bool _isSubmitting = false;
 
-  bool _seenAllAnimation = false;
   // Mit diesen Daten wurde das Konto angelegt (null = noch keins). Bricht
   // der User auf dem Code-Screen ab und tippt nochmal, darf createUser
   // nicht erneut laufen -> sonst 409 "E-Mail vergeben" fuers eigene Konto.
@@ -70,23 +69,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _emailController.addListener(_onCredentialsChanged);
     _usernameController.addListener(_onCredentialsChanged);
     _passwordController.addListener(_onCredentialsChanged);
-    _scrollController.addListener(() {
-      if (!_scrollController.hasClients) return;
-      if (_seenAllAnimation) return;               // einmal reicht
-      final pos = _scrollController.position;
-      if (pos.pixels >= pos.maxScrollExtent - 40) { // "unten" = letzte 40 px
-        setState(() => _seenAllAnimation = true);
-      }
-    });
-    // Passt die Seite komplett auf den Bildschirm (z. B. Tablet), gibt es
-    // nichts zu scrollen -> der Listener feuert nie. Darum nach dem ersten
-    // Layout einmal pruefen (erst dann kennt man maxScrollExtent).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      if (_scrollController.position.maxScrollExtent <= 40) {
-        setState(() => _seenAllAnimation = true);
-      }
-    });
   }
 
   void _onCredentialsChanged() => setState(() {});
@@ -97,17 +79,14 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _usernameController.dispose();
     _passwordController.dispose();
     _pageController.dispose();
-    _scrollController.dispose();
     super.dispose();
   }
 
   // Getter statt Feld: Die Widgets muessen bei jedem setState neu gebaut
   // werden, sonst sieht z.B. der VibeStep eine veraltete Auswahl.
   List<Widget> get _pages => [
-    WelcomeStep(
-      scrollController: _scrollController,
-      showScrollHint: !_seenAllAnimation,
-    ),
+    const WelcomeStep(),
+    const ExtrasStep(),
     VibeStep(selections: vibeSelections, onToggle: _toggleVibe),
     AboutMeStep(
       onImagePicked: (file) => _finalImageFile = file,
@@ -126,15 +105,15 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   bool get _isLastPage => _currentPage == _pages.length - 1;
 
   // Pro Seite: Darf der Next-Button gedrueckt werden?
+  // Die Zahlen sind Positionen in _pages - kommt eine Seite dazu oder weg,
+  // hier mitziehen!
   // Vibes/Bio/Bild sind bewusst optional ("Share only what you want to
   // share") — Pflicht-Checks bekommen erst Age/Username/Credentials.
   bool get _canProceed {
     switch (_currentPage) {
-      case 0:
-        return _seenAllAnimation;
-      case 3:
+      case 4: // AgeStep
         return _age >= 16;
-      case 4:
+      case 5: // CredentialsStep
         return EmailValidator.validate(_emailController.text.trim()) &&
             _usernameController.text.trim().isNotEmpty &&
             isValidPasswordLength(_passwordController.text);
