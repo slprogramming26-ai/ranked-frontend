@@ -87,6 +87,19 @@ class OpenChats extends Table {
 
 }
 
+// Namen + Bilder von Gruppen-Absendern (Schema v14), gefuellt ueber
+// GET /group_chat/{id}/participants. Global ueber alle Gruppen.
+// Keine Zeile        -> User (noch) unbekannt, UI zeigt "Unbekannt".
+// username == null   -> Konto geloescht (Server: state "deleted").
+class KnownUsers extends Table {
+  IntColumn get userId => integer()();
+  TextColumn get username => text().nullable()();
+  TextColumn get avatarUrl => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {userId};
+}
+
 // Entwurf des Create-Post-Screens. Wird VOR dem Kamera-Start geschrieben,
 // damit Titel/Text/Tag den Prozesstod ueberleben (Samsung killt die App bei
 // RAM-Druck, waehrend die Kamera offen ist). Es gibt hoechstens EINEN Entwurf:

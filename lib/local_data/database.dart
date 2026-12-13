@@ -12,6 +12,7 @@ part 'database.g.dart';
     OpenChats,
     SyncMarkers,
     PostDrafts,
+    KnownUsers,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -22,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -102,6 +103,9 @@ class AppDatabase extends _$AppDatabase {
         // wurden schon gesendet).
         await m.addColumn(dmChatHistory, dmChatHistory.status);
         await m.addColumn(groupChatHistory, groupChatHistory.status);
+      }
+      if (from < 14) {
+        await m.createTable(knownUsers);
       }
     },
   );
@@ -401,6 +405,62 @@ class AppDatabase extends _$AppDatabase {
         syncMarkers,
       )..where((t) => t.key.equals('group:$groupChatId'))).go();
     });
+  }
+
+  // ------------------------------------------------------------------
+  //  Bekannte User (Absendernamen in Gruppen)
+  // ------------------------------------------------------------------
+
+  // Schreibt die participants-Antwort. Ein Eintrag mit username == null
+  // markiert ein geloeschtes Konto -> deshalb kein eigenes delete noetig.
+  // WICHTIG: Value(x) statt Value.absentIfNull(x). Value(null) schreibt
+  // wirklich NULL (geloeschtes Bild / Konto), absentIfNull liesse den alten
+  // Wert stehen -> toter Bild-Link bzw. Name eines geloeschten Kontos.
+  Future<void> upsertKnownUsers(
+    List<({int userId, String? username, String? avatarUrl})> users,
+  ) async {
+    if (users.isEmpty) return;
+    await batch((b) {
+      b.insertAllOnConflictUpdate(knownUsers, [
+        for (final u in users)
+          KnownUsersCompanion(
+            userId: Value(u.userId),
+            username: Value(u.username),
+            avatarUrl: Value(u.avatarUrl),
+          ),
+      ]);
+    });
+  }
+
+  // Ganze Tabelle als Map userId -> User. Bewusst kein Filter nach IDs:
+  // im Chat kommen laufend neue Absender dazu, ein ID-Filter muesste jedes
+  // Mal neu abonniert werden. Die Tabelle bleibt klein.
+  Stream<Map<int, KnownUser>> watchKnownUsers() {
+    return select(knownUsers)
+        .watch()
+        .map((rows) => {for (final r in rows) r.userId: r});
+  }
+
+  // check_ids fuer participants: alle fremden Absender, die lokal in dieser
+  // Gruppe geschrieben haben — wer zuletzt schrieb, zuerst. Der Server nimmt
+  // hoechstens 200 IDs (sonst 422) -> bei mehr fallen die am laengsten
+  // stillen weg, die sind fuer die Anzeige am unwichtigsten.
+  Future<List<int>> recentGroupSenderIds({
+    required int groupChatId,
+    required int myUserId,
+    int limit = 200,
+  }) {
+    final lastWrote = groupChatHistory.createdAt.max();
+    final query = selectOnly(groupChatHistory)
+      ..addColumns([groupChatHistory.senderId])
+      ..where(
+        groupChatHistory.groupChatId.equals(groupChatId) &
+            groupChatHistory.senderId.equals(myUserId).not(),
+      )
+      ..groupBy([groupChatHistory.senderId])
+      ..orderBy([OrderingTerm.desc(lastWrote)])
+      ..limit(limit);
+    return query.map((row) => row.read(groupChatHistory.senderId)!).get();
   }
 
   // ------------------------------------------------------------------

@@ -2460,6 +2460,258 @@ class PostDraftsCompanion extends UpdateCompanion<PostDraft> {
   }
 }
 
+class $KnownUsersTable extends KnownUsers
+    with TableInfo<$KnownUsersTable, KnownUser> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KnownUsersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _usernameMeta = const VerificationMeta(
+    'username',
+  );
+  @override
+  late final GeneratedColumn<String> username = GeneratedColumn<String>(
+    'username',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _avatarUrlMeta = const VerificationMeta(
+    'avatarUrl',
+  );
+  @override
+  late final GeneratedColumn<String> avatarUrl = GeneratedColumn<String>(
+    'avatar_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, username, avatarUrl];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'known_users';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KnownUser> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    }
+    if (data.containsKey('username')) {
+      context.handle(
+        _usernameMeta,
+        username.isAcceptableOrUnknown(data['username']!, _usernameMeta),
+      );
+    }
+    if (data.containsKey('avatar_url')) {
+      context.handle(
+        _avatarUrlMeta,
+        avatarUrl.isAcceptableOrUnknown(data['avatar_url']!, _avatarUrlMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId};
+  @override
+  KnownUser map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KnownUser(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      username: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}username'],
+      ),
+      avatarUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}avatar_url'],
+      ),
+    );
+  }
+
+  @override
+  $KnownUsersTable createAlias(String alias) {
+    return $KnownUsersTable(attachedDatabase, alias);
+  }
+}
+
+class KnownUser extends DataClass implements Insertable<KnownUser> {
+  final int userId;
+  final String? username;
+  final String? avatarUrl;
+  const KnownUser({required this.userId, this.username, this.avatarUrl});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
+    if (!nullToAbsent || username != null) {
+      map['username'] = Variable<String>(username);
+    }
+    if (!nullToAbsent || avatarUrl != null) {
+      map['avatar_url'] = Variable<String>(avatarUrl);
+    }
+    return map;
+  }
+
+  KnownUsersCompanion toCompanion(bool nullToAbsent) {
+    return KnownUsersCompanion(
+      userId: Value(userId),
+      username: username == null && nullToAbsent
+          ? const Value.absent()
+          : Value(username),
+      avatarUrl: avatarUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avatarUrl),
+    );
+  }
+
+  factory KnownUser.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KnownUser(
+      userId: serializer.fromJson<int>(json['userId']),
+      username: serializer.fromJson<String?>(json['username']),
+      avatarUrl: serializer.fromJson<String?>(json['avatarUrl']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
+      'username': serializer.toJson<String?>(username),
+      'avatarUrl': serializer.toJson<String?>(avatarUrl),
+    };
+  }
+
+  KnownUser copyWith({
+    int? userId,
+    Value<String?> username = const Value.absent(),
+    Value<String?> avatarUrl = const Value.absent(),
+  }) => KnownUser(
+    userId: userId ?? this.userId,
+    username: username.present ? username.value : this.username,
+    avatarUrl: avatarUrl.present ? avatarUrl.value : this.avatarUrl,
+  );
+  KnownUser copyWithCompanion(KnownUsersCompanion data) {
+    return KnownUser(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      username: data.username.present ? data.username.value : this.username,
+      avatarUrl: data.avatarUrl.present ? data.avatarUrl.value : this.avatarUrl,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnownUser(')
+          ..write('userId: $userId, ')
+          ..write('username: $username, ')
+          ..write('avatarUrl: $avatarUrl')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, username, avatarUrl);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KnownUser &&
+          other.userId == this.userId &&
+          other.username == this.username &&
+          other.avatarUrl == this.avatarUrl);
+}
+
+class KnownUsersCompanion extends UpdateCompanion<KnownUser> {
+  final Value<int> userId;
+  final Value<String?> username;
+  final Value<String?> avatarUrl;
+  const KnownUsersCompanion({
+    this.userId = const Value.absent(),
+    this.username = const Value.absent(),
+    this.avatarUrl = const Value.absent(),
+  });
+  KnownUsersCompanion.insert({
+    this.userId = const Value.absent(),
+    this.username = const Value.absent(),
+    this.avatarUrl = const Value.absent(),
+  });
+  static Insertable<KnownUser> custom({
+    Expression<int>? userId,
+    Expression<String>? username,
+    Expression<String>? avatarUrl,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (username != null) 'username': username,
+      if (avatarUrl != null) 'avatar_url': avatarUrl,
+    });
+  }
+
+  KnownUsersCompanion copyWith({
+    Value<int>? userId,
+    Value<String?>? username,
+    Value<String?>? avatarUrl,
+  }) {
+    return KnownUsersCompanion(
+      userId: userId ?? this.userId,
+      username: username ?? this.username,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (username.present) {
+      map['username'] = Variable<String>(username.value);
+    }
+    if (avatarUrl.present) {
+      map['avatar_url'] = Variable<String>(avatarUrl.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KnownUsersCompanion(')
+          ..write('userId: $userId, ')
+          ..write('username: $username, ')
+          ..write('avatarUrl: $avatarUrl')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2472,6 +2724,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $OpenChatsTable openChats = $OpenChatsTable(this);
   late final $SyncMarkersTable syncMarkers = $SyncMarkersTable(this);
   late final $PostDraftsTable postDrafts = $PostDraftsTable(this);
+  late final $KnownUsersTable knownUsers = $KnownUsersTable(this);
   late final Index openChatsPeer = Index(
     'open_chats_peer',
     'CREATE UNIQUE INDEX open_chats_peer ON open_chats (id, is_group_chat)',
@@ -2487,6 +2740,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     openChats,
     syncMarkers,
     postDrafts,
+    knownUsers,
     openChatsPeer,
   ];
   @override
@@ -3810,6 +4064,159 @@ typedef $$PostDraftsTableProcessedTableManager =
       PostDraft,
       PrefetchHooks Function()
     >;
+typedef $$KnownUsersTableCreateCompanionBuilder =
+    KnownUsersCompanion Function({
+      Value<int> userId,
+      Value<String?> username,
+      Value<String?> avatarUrl,
+    });
+typedef $$KnownUsersTableUpdateCompanionBuilder =
+    KnownUsersCompanion Function({
+      Value<int> userId,
+      Value<String?> username,
+      Value<String?> avatarUrl,
+    });
+
+class $$KnownUsersTableFilterComposer
+    extends Composer<_$AppDatabase, $KnownUsersTable> {
+  $$KnownUsersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get username => $composableBuilder(
+    column: $table.username,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get avatarUrl => $composableBuilder(
+    column: $table.avatarUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$KnownUsersTableOrderingComposer
+    extends Composer<_$AppDatabase, $KnownUsersTable> {
+  $$KnownUsersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get username => $composableBuilder(
+    column: $table.username,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get avatarUrl => $composableBuilder(
+    column: $table.avatarUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$KnownUsersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $KnownUsersTable> {
+  $$KnownUsersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get username =>
+      $composableBuilder(column: $table.username, builder: (column) => column);
+
+  GeneratedColumn<String> get avatarUrl =>
+      $composableBuilder(column: $table.avatarUrl, builder: (column) => column);
+}
+
+class $$KnownUsersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $KnownUsersTable,
+          KnownUser,
+          $$KnownUsersTableFilterComposer,
+          $$KnownUsersTableOrderingComposer,
+          $$KnownUsersTableAnnotationComposer,
+          $$KnownUsersTableCreateCompanionBuilder,
+          $$KnownUsersTableUpdateCompanionBuilder,
+          (
+            KnownUser,
+            BaseReferences<_$AppDatabase, $KnownUsersTable, KnownUser>,
+          ),
+          KnownUser,
+          PrefetchHooks Function()
+        > {
+  $$KnownUsersTableTableManager(_$AppDatabase db, $KnownUsersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KnownUsersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KnownUsersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KnownUsersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> userId = const Value.absent(),
+                Value<String?> username = const Value.absent(),
+                Value<String?> avatarUrl = const Value.absent(),
+              }) => KnownUsersCompanion(
+                userId: userId,
+                username: username,
+                avatarUrl: avatarUrl,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> userId = const Value.absent(),
+                Value<String?> username = const Value.absent(),
+                Value<String?> avatarUrl = const Value.absent(),
+              }) => KnownUsersCompanion.insert(
+                userId: userId,
+                username: username,
+                avatarUrl: avatarUrl,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$KnownUsersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $KnownUsersTable,
+      KnownUser,
+      $$KnownUsersTableFilterComposer,
+      $$KnownUsersTableOrderingComposer,
+      $$KnownUsersTableAnnotationComposer,
+      $$KnownUsersTableCreateCompanionBuilder,
+      $$KnownUsersTableUpdateCompanionBuilder,
+      (KnownUser, BaseReferences<_$AppDatabase, $KnownUsersTable, KnownUser>),
+      KnownUser,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3826,4 +4233,6 @@ class $AppDatabaseManager {
       $$SyncMarkersTableTableManager(_db, _db.syncMarkers);
   $$PostDraftsTableTableManager get postDrafts =>
       $$PostDraftsTableTableManager(_db, _db.postDrafts);
+  $$KnownUsersTableTableManager get knownUsers =>
+      $$KnownUsersTableTableManager(_db, _db.knownUsers);
 }
